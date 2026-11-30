@@ -1,0 +1,58 @@
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  ManyToOne,
+  OneToMany,
+  OneToOne,
+  CreateDateColumn,
+  UpdateDateColumn,
+} from 'typeorm';
+import { User } from './user.entity.js';
+import { TourSchedule } from './tour-schedule.entity.js';
+import { BookingDetail } from './booking-detail.entity.js';
+import { PaymentProof } from './payment-proof.entity.js';
+
+export enum BookingStatus {
+  PENDING = 'pending',
+  CONFIRMED = 'confirmed',
+  REJECTED = 'rejected',
+  CANCELLED = 'cancelled',
+  COMPLETED = 'completed',
+}
+
+@Entity('bookings')
+export class Booking {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @ManyToOne(() => User)
+  user: User;
+
+  @ManyToOne(() => TourSchedule, (schedule) => schedule.bookings)
+  tourSchedule: TourSchedule;
+
+  @Column({ unique: true })
+  bookingCode: string;
+
+  @Column({ type: 'decimal', precision: 12, scale: 0 })
+  totalPrice: number;
+
+  @Column({ type: 'enum', enum: BookingStatus, default: BookingStatus.PENDING })
+  status: BookingStatus;
+
+  @Column({ type: 'text', nullable: true })
+  note: string;
+
+  @OneToMany(() => BookingDetail, (detail) => detail.booking)
+  details: BookingDetail[];
+
+  @OneToOne(() => PaymentProof, (proof) => proof.booking)
+  paymentProof: PaymentProof;
+
+  @CreateDateColumn()
+  createdAt: Date;
+
+  @UpdateDateColumn()
+  updatedAt: Date;
+}
