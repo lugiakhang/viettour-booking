@@ -1,0 +1,25 @@
+# Tài liệu dự án (plan, WBS, mockup thiết kế) - không phải code, không đẩy lên GitHub
+/tai-lieu-du-an/
+
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+.next/
+out/
+build/
+
+# Environment variables / secrets
+.env
+.env.local
+.env.*.local
+
+# Editor / OS
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
