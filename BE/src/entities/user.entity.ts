@@ -1,4 +1,5 @@
 import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn } from 'typeorm';
+import { Exclude } from 'class-transformer';
 
 export enum UserRole {
   CUSTOMER = 'customer',
@@ -17,6 +18,7 @@ export class User {
   @Column({ unique: true })
   email: string;
 
+  @Exclude()
   @Column()
   passwordHash: string;
 
@@ -28,6 +30,17 @@ export class User {
 
   @Column({ nullable: true })
   avatarUrl: string;
+
+  @Column({ default: true })
+  isActive: boolean;
+
+  @Exclude()
+  @Column({ type: 'varchar', nullable: true })
+  resetToken: string | null;
+
+  @Exclude()
+  @Column({ type: 'timestamp', nullable: true })
+  resetTokenExpiresAt: Date | null;
 
   @CreateDateColumn()
   createdAt: Date;
