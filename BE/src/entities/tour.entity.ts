@@ -7,6 +7,7 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import type { Relation } from 'typeorm';
 import { Category } from './category.entity.js';
 import { TourImage } from './tour-image.entity.js';
 import { TourSchedule } from './tour-schedule.entity.js';
@@ -32,7 +33,7 @@ export class Tour {
   price: number;
 
   @ManyToOne(() => Category, (category) => category.tours)
-  category: Category;
+  category: Relation<Category>;
 
   @Column({ nullable: true })
   thumbnailUrl: string;

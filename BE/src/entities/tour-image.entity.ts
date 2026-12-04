@@ -1,4 +1,5 @@
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne } from 'typeorm';
+import type { Relation } from 'typeorm';
 import { Tour } from './tour.entity.js';
 
 @Entity('tour_images')
@@ -7,7 +8,7 @@ export class TourImage {
   id: string;
 
   @ManyToOne(() => Tour, (tour) => tour.images)
-  tour: Tour;
+  tour: Relation<Tour>;
 
   @Column()
   imageUrl: string;

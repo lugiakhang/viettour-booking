@@ -1,4 +1,5 @@
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, OneToMany, CreateDateColumn } from 'typeorm';
+import type { Relation } from 'typeorm';
 import { Tour } from './tour.entity.js';
 import { Booking } from './booking.entity.js';
 
@@ -8,7 +9,7 @@ export class TourSchedule {
   id: string;
 
   @ManyToOne(() => Tour, (tour) => tour.schedules)
-  tour: Tour;
+  tour: Relation<Tour>;
 
   @Column({ type: 'date' })
   departureDate: string;
