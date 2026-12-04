@@ -5,7 +5,13 @@ import { createObserveModule } from '@nestjs/observe';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { AuthModule } from './auth/auth.module.js';
+import { CategoriesModule } from './categories/categories.module.js';
+import { ToursModule } from './tours/tours.module.js';
 import { User } from './entities/user.entity.js';
+import { Category } from './entities/category.entity.js';
+import { Tour } from './entities/tour.entity.js';
+import { TourImage } from './entities/tour-image.entity.js';
+import { TourSchedule } from './entities/tour-schedule.entity.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -19,7 +25,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       username: process.env.DB_USERNAME,
       password: process.env.DB_PASSWORD,
       database: process.env.DB_NAME,
-      entities: [User],
+      entities: [User, Category, Tour, TourImage, TourSchedule],
       synchronize: true,
     }),
     // Distributed tracing, auto-correlated logs, request/job metrics, error
@@ -31,6 +37,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       serviceId: 'be',
     }),
     AuthModule,
+    CategoriesModule,
+    ToursModule,
   ],
   controllers: [AppController],
   providers: [AppService],
