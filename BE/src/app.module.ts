@@ -9,6 +9,8 @@ import { CategoriesModule } from './categories/categories.module.js';
 import { ToursModule } from './tours/tours.module.js';
 import { BookingsModule } from './bookings/bookings.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
+import { ReviewsModule } from './reviews/reviews.module.js';
+import { ReportsModule } from './reports/reports.module.js';
 import { User } from './entities/user.entity.js';
 import { Category } from './entities/category.entity.js';
 import { Tour } from './entities/tour.entity.js';
@@ -17,6 +19,7 @@ import { TourSchedule } from './entities/tour-schedule.entity.js';
 import { Booking } from './entities/booking.entity.js';
 import { BookingDetail } from './entities/booking-detail.entity.js';
 import { PaymentProof } from './entities/payment-proof.entity.js';
+import { Review } from './entities/review.entity.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -30,7 +33,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       username: process.env.DB_USERNAME,
       password: process.env.DB_PASSWORD,
       database: process.env.DB_NAME,
-      entities: [User, Category, Tour, TourImage, TourSchedule, Booking, BookingDetail, PaymentProof],
+      entities: [User, Category, Tour, TourImage, TourSchedule, Booking, BookingDetail, PaymentProof, Review],
       synchronize: true,
     }),
     // Distributed tracing, auto-correlated logs, request/job metrics, error
@@ -46,6 +49,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     ToursModule,
     BookingsModule,
     PaymentsModule,
+    ReviewsModule,
+    ReportsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
