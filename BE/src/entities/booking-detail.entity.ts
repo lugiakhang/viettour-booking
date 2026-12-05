@@ -1,4 +1,5 @@
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne } from 'typeorm';
+import type { Relation } from 'typeorm';
 import { Booking } from './booking.entity.js';
 
 export enum PassengerType {
@@ -13,7 +14,7 @@ export class BookingDetail {
   id: string;
 
   @ManyToOne(() => Booking, (booking) => booking.details)
-  booking: Booking;
+  booking: Relation<Booking>;
 
   @Column()
   passengerName: string;

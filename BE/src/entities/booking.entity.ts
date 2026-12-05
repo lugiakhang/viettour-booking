@@ -8,6 +8,7 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import type { Relation } from 'typeorm';
 import { User } from './user.entity.js';
 import { TourSchedule } from './tour-schedule.entity.js';
 import { BookingDetail } from './booking-detail.entity.js';
@@ -27,10 +28,10 @@ export class Booking {
   id: string;
 
   @ManyToOne(() => User)
-  user: User;
+  user: Relation<User>;
 
   @ManyToOne(() => TourSchedule, (schedule) => schedule.bookings)
-  tourSchedule: TourSchedule;
+  tourSchedule: Relation<TourSchedule>;
 
   @Column({ unique: true })
   bookingCode: string;
@@ -48,7 +49,7 @@ export class Booking {
   details: BookingDetail[];
 
   @OneToOne(() => PaymentProof, (proof) => proof.booking)
-  paymentProof: PaymentProof;
+  paymentProof: Relation<PaymentProof>;
 
   @CreateDateColumn()
   createdAt: Date;
