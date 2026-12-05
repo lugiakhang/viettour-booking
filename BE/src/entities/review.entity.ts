@@ -1,4 +1,5 @@
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, CreateDateColumn } from 'typeorm';
+import type { Relation } from 'typeorm';
 import { Tour } from './tour.entity.js';
 import { User } from './user.entity.js';
 import { Booking } from './booking.entity.js';
@@ -9,13 +10,13 @@ export class Review {
   id: string;
 
   @ManyToOne(() => Tour, (tour) => tour.reviews)
-  tour: Tour;
+  tour: Relation<Tour>;
 
   @ManyToOne(() => User)
-  user: User;
+  user: Relation<User>;
 
   @ManyToOne(() => Booking)
-  booking: Booking;
+  booking: Relation<Booking>;
 
   @Column({ type: 'smallint' })
   rating: number;
