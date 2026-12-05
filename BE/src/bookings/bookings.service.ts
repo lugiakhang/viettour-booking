@@ -1,0 +1,206 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { DataSource, Repository } from 'typeorm';
+import { randomBytes } from 'node:crypto';
+import { Booking, BookingStatus } from '../entities/booking.entity.js';
+import { BookingDetail, PassengerType } from '../entities/booking-detail.entity.js';
+import { TourSchedule } from '../entities/tour-schedule.entity.js';
+import { TourStatus } from '../entities/tour.entity.js';
+import { User, UserRole } from '../entities/user.entity.js';
+import { CreateBookingDto } from './dto/create-booking.dto.js';
+import { QueryBookingDto } from './dto/query-booking.dto.js';
+import { UpdateBookingStatusDto } from './dto/update-booking-status.dto.js';
+
+@Injectable()
+export class BookingsService {
+  constructor(
+    private readonly dataSource: DataSource,
+    @InjectRepository(Booking)
+    private readonly bookingRepository: Repository<Booking>,
+  ) {}
+
+  async create(userId: string, dto: CreateBookingDto) {
+    return this.dataSource.transaction(async (manager) => {
+      const schedule = await manager
+        .getRepository(TourSchedule)
+        .createQueryBuilder('schedule')
+        .setLock('pessimistic_write')
+        .innerJoinAndSelect('schedule.tour', 'tour')
+        .where('schedule.id = :id', { id: dto.tourScheduleId })
+        .getOne();
+
+      if (!schedule) {
+        throw new NotFoundException('Lịch khởi hành không tồn tại');
+      }
+      if (schedule.tour.status !== TourStatus.ACTIVE) {
+        throw new BadRequestException('Tour hiện không hoạt động');
+      }
+
+      const seatsNeeded = dto.details.filter(
+        (d) => d.passengerType !== PassengerType.INFANT,
+      ).length;
+
+      if (seatsNeeded === 0) {
+        throw new BadRequestException('Đơn đặt tour phải có ít nhất 1 người lớn hoặc trẻ em');
+      }
+
+      if (schedule.bookedSeats + seatsNeeded > schedule.maxSeats) {
+        throw new BadRequestException(
+          `Lịch khởi hành chỉ còn ${schedule.maxSeats - schedule.bookedSeats} chỗ trống`,
+        );
+      }
+
+      const unitPrice = Number(schedule.priceOverride ?? schedule.tour.price);
+      const totalPrice = dto.details.reduce((sum, item) => {
+        if (item.passengerType === PassengerType.ADULT) return sum + unitPrice;
+        if (item.passengerType === PassengerType.CHILD) return sum + Math.round(unitPrice * 0.7);
+        return sum;
+      }, 0);
+
+      const bookingCode = `BK${Date.now().toString(36).toUpperCase()}${randomBytes(2).toString('hex').toUpperCase()}`;
+
+      const booking = manager.getRepository(Booking).create({
+        user: { id: userId } as User,
+        tourSchedule: schedule,
+        bookingCode,
+        totalPrice,
+        status: BookingStatus.PENDING,
+        note: dto.note,
+      });
+      const savedBooking = await manager.getRepository(Booking).save(booking);
+
+      const detailEntities = dto.details.map((d) =>
+        manager.getRepository(BookingDetail).create({
+          booking: savedBooking,
+          passengerName: d.passengerName,
+          passengerDob: d.passengerDob,
+          passengerType: d.passengerType,
+        }),
+      );
+      await manager.getRepository(BookingDetail).save(detailEntities);
+
+      schedule.bookedSeats += seatsNeeded;
+      await manager.getRepository(TourSchedule).save(schedule);
+
+      return manager.getRepository(Booking).findOne({
+        where: { id: savedBooking.id },
+        relations: {
+          tourSchedule: { tour: true },
+          details: true,
+        },
+      });
+    });
+  }
+
+  findMyBookings(userId: string) {
+    return this.bookingRepository.find({
+      where: { user: { id: userId } },
+      relations: {
+        tourSchedule: { tour: true },
+        details: true,
+        paymentProof: true,
+      },
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  findAll(query: QueryBookingDto) {
+    const qb = this.bookingRepository
+      .createQueryBuilder('booking')
+      .leftJoinAndSelect('booking.user', 'user')
+      .leftJoinAndSelect('booking.tourSchedule', 'schedule')
+      .leftJoinAndSelect('schedule.tour', 'tour')
+      .leftJoinAndSelect('booking.details', 'details')
+      .leftJoinAndSelect('booking.paymentProof', 'paymentProof');
+
+    if (query.status) {
+      qb.andWhere('booking.status = :status', { status: query.status });
+    }
+    if (query.tourId) {
+      qb.andWhere('tour.id = :tourId', { tourId: query.tourId });
+    }
+    if (query.from) {
+      qb.andWhere('booking.createdAt >= :from', { from: new Date(query.from) });
+    }
+    if (query.to) {
+      const toDate = new Date(query.to);
+      toDate.setHours(23, 59, 59, 999);
+      qb.andWhere('booking.createdAt <= :to', { to: toDate });
+    }
+
+    return qb.orderBy('booking.createdAt', 'DESC').getMany();
+  }
+
+  async findOne(id: string, user: { id: string; role: UserRole }) {
+    const booking = await this.bookingRepository.findOne({
+      where: { id },
+      relations: {
+        user: true,
+        tourSchedule: { tour: true },
+        details: true,
+        paymentProof: true,
+      },
+    });
+    if (!booking) {
+      throw new NotFoundException('Đơn đặt tour không tồn tại');
+    }
+    if (user.role === UserRole.CUSTOMER && booking.user.id !== user.id) {
+      throw new ForbiddenException('Bạn không có quyền xem đơn đặt tour này');
+    }
+    return booking;
+  }
+
+  async updateStatus(id: string, dto: UpdateBookingStatusDto) {
+    return this.dataSource.transaction(async (manager) => {
+      const booking = await manager.getRepository(Booking).findOne({
+        where: { id },
+        relations: {
+          tourSchedule: true,
+          details: true,
+        },
+      });
+      if (!booking) {
+        throw new NotFoundException('Đơn đặt tour không tồn tại');
+      }
+
+      const releaseStatuses = new Set([BookingStatus.REJECTED, BookingStatus.CANCELLED]);
+      const wasReleased = releaseStatuses.has(booking.status);
+      const willRelease = releaseStatuses.has(dto.status);
+
+      if (!wasReleased && willRelease) {
+        const seatsToRelease = booking.details.filter(
+          (d) => d.passengerType !== PassengerType.INFANT,
+        ).length;
+        const schedule = await manager.getRepository(TourSchedule).findOne({
+          where: { id: booking.tourSchedule.id },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (schedule) {
+          schedule.bookedSeats = Math.max(0, schedule.bookedSeats - seatsToRelease);
+          await manager.getRepository(TourSchedule).save(schedule);
+        }
+      } else if (wasReleased && !willRelease) {
+        const seatsToReserve = booking.details.filter(
+          (d) => d.passengerType !== PassengerType.INFANT,
+        ).length;
+        const schedule = await manager.getRepository(TourSchedule).findOne({
+          where: { id: booking.tourSchedule.id },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (!schedule || schedule.bookedSeats + seatsToReserve > schedule.maxSeats) {
+          throw new BadRequestException('Lịch khởi hành không đủ chỗ trống để khôi phục đơn');
+        }
+        schedule.bookedSeats += seatsToReserve;
+        await manager.getRepository(TourSchedule).save(schedule);
+      }
+
+      booking.status = dto.status;
+      return manager.getRepository(Booking).save(booking);
+    });
+  }
+}
