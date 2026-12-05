@@ -1,4 +1,5 @@
 import { Entity, PrimaryGeneratedColumn, Column, OneToOne, JoinColumn, ManyToOne, CreateDateColumn } from 'typeorm';
+import type { Relation } from 'typeorm';
 import { Booking } from './booking.entity.js';
 import { User } from './user.entity.js';
 
@@ -15,7 +16,7 @@ export class PaymentProof {
 
   @OneToOne(() => Booking, (booking) => booking.paymentProof)
   @JoinColumn()
-  booking: Booking;
+  booking: Relation<Booking>;
 
   @Column()
   imageUrl: string;
@@ -24,7 +25,7 @@ export class PaymentProof {
   uploadedAt: Date;
 
   @ManyToOne(() => User, { nullable: true })
-  reviewedBy: User | null;
+  reviewedBy: Relation<User> | null;
 
   @Column({ type: 'timestamp', nullable: true })
   reviewedAt: Date | null;
