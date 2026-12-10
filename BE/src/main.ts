@@ -9,6 +9,8 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     instrument: ObserveInstrument,
   });
+  // Cho phép FE (chạy ở origin/port khác lúc dev lẫn production) gọi API thật qua fetch từ trình duyệt.
+  app.enableCors({ origin: true, credentials: true });
   const uploadsPath = join(process.cwd(), 'uploads');
   mkdirSync(uploadsPath, { recursive: true });
   app.useStaticAssets(uploadsPath, { prefix: '/uploads/' });
