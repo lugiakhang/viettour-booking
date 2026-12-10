@@ -1,0 +1,183 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import { apiFetch, ApiError } from '@/lib/api';
+import { TourFiltersToolbar } from '@/components/admin-tours/TourFiltersToolbar';
+import {
+  AdminToursTable,
+  type AdminTourItem,
+} from '@/components/admin-tours/AdminToursTable';
+import { TourFormModal } from '@/components/admin-tours/TourFormModal';
+
+interface CategoryApiResponse {
+  id: string;
+  name: string;
+  region: 'mien_bac' | 'mien_trung' | 'mien_nam';
+}
+
+interface TourApiResponse {
+  id: string;
+  name: string;
+  description: string;
+  price: string | number;
+  status: 'active' | 'inactive';
+  thumbnailUrl: string | null;
+  subtitle: string | null;
+  durationLabel: string | null;
+  category: CategoryApiResponse;
+  // GET /tours (danh sách) KHÔNG trả relation "schedules" (chỉ GET /tours/:id chi tiết mới có) —
+  // nên field này optional, chỉ có giá trị khi tự fetch chi tiết lúc mở modal sửa tour.
+  schedules?: { id: string; departureDate: string; maxSeats: number; priceOverride: string | number | null }[];
+}
+
+export default function AdminToursPage() {
+  const [tours, setTours] = useState<AdminTourItem[]>([]);
+  const [categories, setCategories] = useState<CategoryApiResponse[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [categoryId, setCategoryId] = useState('');
+  const [status, setStatus] = useState('');
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingTour, setEditingTour] = useState<AdminTourItem | null>(null);
+
+  const loadData = async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const [toursRes, categoriesRes] = await Promise.all([
+        apiFetch<{ items: TourApiResponse[] }>('/tours?limit=100'),
+        apiFetch<CategoryApiResponse[]>('/categories'),
+      ]);
+      setCategories(categoriesRes);
+      setTours(
+        toursRes.items.map((t) => ({
+          id: t.id,
+          name: t.name,
+          category: t.category.name,
+          categoryId: t.category.id,
+          region: t.category.region,
+          price: Number(t.price),
+          status: t.status,
+          thumbnailUrl: t.thumbnailUrl ?? 'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=400&q=80',
+          description: t.description,
+          subtitle: t.subtitle ?? '',
+          durationLabel: t.durationLabel ?? '',
+          // Chưa có lịch khởi hành ở đây — lấy đúng khi mở modal sửa (xem handleEdit bên dưới).
+          schedules: [],
+        })),
+      );
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Không tải được danh sách tour');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const filteredTours = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return tours.filter((item) => {
+      if (q && !item.name.toLowerCase().includes(q)) return false;
+      if (categoryId && item.categoryId !== categoryId) return false;
+      if (status && item.status !== status) return false;
+      return true;
+    });
+  }, [tours, search, categoryId, status]);
+
+  const handleDelete = async (id: string) => {
+    if (!confirm('Xóa tour này? Chỉ xóa được nếu chưa có đơn đặt.')) return;
+    try {
+      await apiFetch(`/tours/${id}`, { method: 'DELETE' });
+      await loadData();
+    } catch (err) {
+      alert(err instanceof ApiError ? err.message : 'Xóa tour thất bại');
+    }
+  };
+
+  const handleEdit = async (tour: AdminTourItem) => {
+    try {
+      const detail = await apiFetch<TourApiResponse>(`/tours/${tour.id}`);
+      setEditingTour({
+        ...tour,
+        schedules: (detail.schedules ?? []).map((s) => ({
+          id: s.id,
+          departureDate: s.departureDate,
+          maxSeats: s.maxSeats,
+          priceOverride: s.priceOverride !== null ? Number(s.priceOverride) : Number(detail.price),
+        })),
+      });
+      setModalOpen(true);
+    } catch (err) {
+      alert(err instanceof ApiError ? err.message : 'Không tải được chi tiết tour');
+    }
+  };
+
+  const handleToggleStatus = async (id: string) => {
+    const target = tours.find((t) => t.id === id);
+    if (!target) return;
+    const nextStatus = target.status === 'active' ? 'inactive' : 'active';
+    try {
+      await apiFetch(`/tours/${id}`, { method: 'PATCH', body: { status: nextStatus } });
+      setTours((prev) => prev.map((t) => (t.id === id ? { ...t, status: nextStatus } : t)));
+    } catch (err) {
+      alert(err instanceof ApiError ? err.message : 'Cập nhật trạng thái tour thất bại');
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      {error && (
+        <div className="rounded-xl border border-[#FDEAEA] bg-[#FFF5F5] px-4 py-3 text-xs font-semibold text-[#D6372F]">
+          {error}
+        </div>
+      )}
+
+      <TourFiltersToolbar
+        search={search}
+        categoryId={categoryId}
+        status={status}
+        categories={categories}
+        onSearchChange={setSearch}
+        onCategoryChange={setCategoryId}
+        onStatusChange={setStatus}
+        onAddNew={() => {
+          setEditingTour(null);
+          setModalOpen(true);
+        }}
+      />
+
+      {isLoading ? (
+        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-[#777777]">
+          Đang tải danh sách tour...
+        </div>
+      ) : (
+        <AdminToursTable
+          tours={filteredTours}
+          onEdit={handleEdit}
+          onDelete={handleDelete}
+          onToggleStatus={handleToggleStatus}
+        />
+      )}
+
+      {modalOpen && (
+        <TourFormModal
+          initialTour={editingTour}
+          onClose={() => {
+            setModalOpen(false);
+            setEditingTour(null);
+          }}
+          onSave={() => {
+            setModalOpen(false);
+            setEditingTour(null);
+            loadData();
+          }}
+        />
+      )}
+    </div>
+  );
+}
