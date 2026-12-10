@@ -7,6 +7,12 @@ export enum UserRole {
   ADMIN = 'admin',
 }
 
+export enum UserGender {
+  MALE = 'male',
+  FEMALE = 'female',
+  OTHER = 'other',
+}
+
 @Entity('users')
 export class User {
   @PrimaryGeneratedColumn('uuid')
@@ -30,6 +36,15 @@ export class User {
 
   @Column({ nullable: true })
   avatarUrl: string;
+
+  @Column({ type: 'date', nullable: true })
+  dateOfBirth: string | null;
+
+  @Column({ type: 'enum', enum: UserGender, nullable: true })
+  gender: UserGender | null;
+
+  @Column({ nullable: true })
+  address: string;
 
   @Column({ default: true })
   isActive: boolean;

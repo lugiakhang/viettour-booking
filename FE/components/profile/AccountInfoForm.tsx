@@ -8,11 +8,16 @@ export function AccountInfoForm() {
   const { user, refreshMe } = useAuth();
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
-  // Backend chưa có cột dob/gender/address ở entity User — giữ các field này
-  // chỉ lưu local (không có API để lưu thật), tránh hiển thị như thể đã nối API.
   const [dob, setDob] = useState('');
   const [gender, setGender] = useState<'nam' | 'nu' | 'khac'>('nam');
   const [address, setAddress] = useState('');
+
+  const GENDER_TO_API = { nam: 'male', nu: 'female', khac: 'other' } as const;
+  const GENDER_FROM_API: Record<string, 'nam' | 'nu' | 'khac'> = {
+    male: 'nam',
+    female: 'nu',
+    other: 'khac',
+  };
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -21,7 +26,11 @@ export function AccountInfoForm() {
     if (user) {
       setFullName(user.fullName);
       setPhone(user.phone ?? '');
+      setDob(user.dateOfBirth ?? '');
+      if (user.gender) setGender(GENDER_FROM_API[user.gender]);
+      setAddress(user.address ?? '');
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
   const handleSubmit = async (e: FormEvent) => {
@@ -32,7 +41,13 @@ export function AccountInfoForm() {
     try {
       await apiFetch('/users/me', {
         method: 'PATCH',
-        body: { fullName, phone },
+        body: {
+          fullName,
+          phone,
+          dateOfBirth: dob || undefined,
+          gender: GENDER_TO_API[gender],
+          address,
+        },
       });
       await refreshMe();
       setSaved(true);

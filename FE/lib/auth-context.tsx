@@ -8,6 +8,10 @@ export interface AuthUser {
   fullName: string;
   email: string;
   phone?: string | null;
+  avatarUrl?: string | null;
+  dateOfBirth?: string | null;
+  gender?: 'male' | 'female' | 'other' | null;
+  address?: string | null;
   role: 'customer' | 'staff' | 'admin';
 }
 

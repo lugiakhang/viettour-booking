@@ -2,12 +2,17 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
+import { useAuth } from '@/lib/auth-context';
 
 interface ProfileSidebarProps {
   activeTab: 'account' | 'bookings';
 }
 
+const DEFAULT_AVATAR =
+  'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80';
+
 export function ProfileSidebar({ activeTab }: ProfileSidebarProps) {
+  const { user } = useAuth();
   const menuItems = [
     {
       key: 'account',
@@ -56,8 +61,8 @@ export function ProfileSidebar({ activeTab }: ProfileSidebarProps) {
       <div className="flex flex-col items-center px-5 pt-6 pb-5 text-center">
         <div className="relative">
           <Image
-            src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80"
-            alt="Nguyễn Văn Minh"
+            src={user?.avatarUrl || DEFAULT_AVATAR}
+            alt={user?.fullName ?? 'Ảnh đại diện'}
             width={88}
             height={88}
             className="h-22 w-22 rounded-full object-cover ring-4 ring-[#EAF4FF]"
@@ -70,9 +75,9 @@ export function ProfileSidebar({ activeTab }: ProfileSidebarProps) {
         </div>
 
         <h2 className="mt-3 text-base font-bold text-[#15355E]">
-          Nguyễn Văn Minh
+          {user?.fullName ?? 'Đang tải...'}
         </h2>
-        <p className="text-xs text-[#777777]">minh.nguyen@gmail.com</p>
+        <p className="text-xs text-[#777777]">{user?.email ?? ''}</p>
 
         <button
           type="button"
