@@ -1,0 +1,79 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { User } from '../entities/user.entity.js';
+import { UpdateProfileDto } from './dto/update-profile.dto.js';
+import { AdminUpdateUserDto } from './dto/admin-update-user.dto.js';
+import { QueryUserDto } from './dto/query-user.dto.js';
+
+@Injectable()
+export class UsersService {
+  constructor(
+    @InjectRepository(User)
+    private readonly userRepository: Repository<User>,
+  ) {}
+
+  private sanitizeUser(user: User) {
+    const { passwordHash: _passwordHash, resetToken: _resetToken, resetTokenExpiresAt: _expiresAt, ...safe } = user;
+    return safe;
+  }
+
+  async findAll(query: QueryUserDto) {
+    const users = await this.userRepository.find({
+      where: query.role ? { role: query.role } : {},
+      order: { createdAt: 'DESC' },
+    });
+    return users.map((u) => this.sanitizeUser(u));
+  }
+
+  async findOne(id: string) {
+    const user = await this.userRepository.findOne({ where: { id } });
+    if (!user) {
+      throw new NotFoundException('Người dùng không tồn tại');
+    }
+    return this.sanitizeUser(user);
+  }
+
+  async updateMe(userId: string, dto: UpdateProfileDto) {
+    const user = await this.userRepository.findOne({ where: { id: userId } });
+    if (!user) {
+      throw new NotFoundException('Người dùng không tồn tại');
+    }
+
+    if (dto.fullName !== undefined) user.fullName = dto.fullName;
+    if (dto.phone !== undefined) user.phone = dto.phone;
+    if (dto.avatarUrl !== undefined) user.avatarUrl = dto.avatarUrl;
+    if (dto.dateOfBirth !== undefined) user.dateOfBirth = dto.dateOfBirth;
+    if (dto.gender !== undefined) user.gender = dto.gender;
+    if (dto.address !== undefined) user.address = dto.address;
+
+    const saved = await this.userRepository.save(user);
+    return this.sanitizeUser(saved);
+  }
+
+  async adminUpdate(id: string, dto: AdminUpdateUserDto) {
+    const user = await this.userRepository.findOne({ where: { id } });
+    if (!user) {
+      throw new NotFoundException('Người dùng không tồn tại');
+    }
+
+    if (dto.role !== undefined) user.role = dto.role;
+    if (dto.isActive !== undefined) user.isActive = dto.isActive;
+
+    const saved = await this.userRepository.save(user);
+    return this.sanitizeUser(saved);
+  }
+
+  async remove(id: string, currentUserId: string) {
+    if (id === currentUserId) {
+      throw new BadRequestException('Không thể tự xóa tài khoản đang đăng nhập');
+    }
+    const user = await this.userRepository.findOne({ where: { id } });
+    if (!user) {
+      throw new NotFoundException('Người dùng không tồn tại');
+    }
+
+    await this.userRepository.remove(user);
+    return { message: 'Đã xóa tài khoản' };
+  }
+}

@@ -11,6 +11,7 @@ import { BookingsModule } from './bookings/bookings.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
 import { ReviewsModule } from './reviews/reviews.module.js';
 import { ReportsModule } from './reports/reports.module.js';
+import { UsersModule } from './users/users.module.js';
 import { User } from './entities/user.entity.js';
 import { Category } from './entities/category.entity.js';
 import { Tour } from './entities/tour.entity.js';
@@ -50,6 +51,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     BookingsModule,
     PaymentsModule,
     ReviewsModule,
+    UsersModule,
     ReportsModule,
   ],
   controllers: [AppController],
