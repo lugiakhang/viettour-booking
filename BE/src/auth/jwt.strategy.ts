@@ -26,6 +26,6 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     if (!user || !user.isActive) {
       throw new UnauthorizedException('Tài khoản không tồn tại hoặc đã bị khóa');
     }
-    return { id: user.id, email: user.email, role: user.role, fullName: user.fullName };
+    return user;
   }
 }

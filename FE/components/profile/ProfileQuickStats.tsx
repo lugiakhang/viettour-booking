@@ -1,7 +1,48 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { apiFetch } from '@/lib/api';
+
+interface BookingSummary {
+  id: string;
+  status: string;
+}
+
+function membershipTier(completedCount: number) {
+  if (completedCount > 5) return 'Vàng';
+  if (completedCount >= 3) return 'Bạc';
+  return 'Đồng';
+}
+
 export function ProfileQuickStats() {
+  const [total, setTotal] = useState(0);
+  const [completed, setCompleted] = useState(0);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    apiFetch<BookingSummary[]>('/bookings/me')
+      .then((bookings) => {
+        if (cancelled) return;
+        setTotal(bookings.length);
+        setCompleted(bookings.filter((b) => b.status === 'completed').length);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setTotal(0);
+        setCompleted(0);
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const stats = [
     {
-      value: '12',
+      value: isLoading ? '...' : String(total),
       label: 'Tổng số tour đã đặt',
       bg: 'bg-[#F4F8FD]',
       iconBg: 'bg-[#1A73C7] text-white',
@@ -13,7 +54,7 @@ export function ProfileQuickStats() {
       ),
     },
     {
-      value: '10',
+      value: isLoading ? '...' : String(completed),
       label: 'Tour đã hoàn thành',
       bg: 'bg-[#F4FBF6]',
       iconBg: 'bg-[#2E9E52] text-white',
@@ -25,8 +66,8 @@ export function ProfileQuickStats() {
       ),
     },
     {
-      value: '2.500 điểm',
-      label: 'Hạng: Bạc',
+      value: isLoading ? '...' : `Hạng ${membershipTier(completed)}`,
+      label: 'Hạng thành viên',
       bg: 'bg-[#FFF9EE]',
       iconBg: 'bg-[#F6A609] text-white',
       valueColor: 'text-[#F97316]',
