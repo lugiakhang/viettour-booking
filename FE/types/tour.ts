@@ -1,7 +1,5 @@
 export type Region = 'mien_bac' | 'mien_trung' | 'mien_nam';
 
-export type TourStyle = 'bien' | 'nui' | 'van_hoa' | 'nghi_duong';
-
 export interface Category {
   id: string;
   name: string;
@@ -13,6 +11,7 @@ export interface Tour {
   name: string;
   subtitle: string;
   duration: string;
+  durationCode: string;
   durationDays: number;
   location: string;
   price: number;
@@ -22,7 +21,6 @@ export interface Tour {
   reviewCountLabel: string;
   reviewCount: number;
   thumbnailUrl: string;
-  style: TourStyle;
   category: Category;
 }
 

@@ -13,7 +13,6 @@ const DEFAULT_FILTERS: TourFilterState = {
   maxPrice: 50000000,
   durations: [],
   regions: [],
-  styles: [],
   minRating: null,
 };
 
@@ -101,11 +100,7 @@ export function ToursListClient() {
       }
       if (tour.price > appliedFilters.maxPrice) return false;
       if (appliedFilters.durations.length > 0) {
-        const matchDuration = appliedFilters.durations.some((d) => {
-          if (d === '5N+') return tour.durationDays >= 5;
-          if (d === '1N') return tour.durationDays === 1;
-          return tour.duration === d;
-        });
+        const matchDuration = appliedFilters.durations.some((d) => tour.durationCode === d);
         if (!matchDuration) return false;
       }
       if (appliedFilters.regions.length > 0) {
@@ -114,9 +109,6 @@ export function ToursListClient() {
           return tour.category.region === r;
         });
         if (!matchRegion) return false;
-      }
-      if (appliedFilters.styles.length > 0 && !appliedFilters.styles.includes(tour.style)) {
-        return false;
       }
       if (appliedFilters.minRating !== null && tour.rating < appliedFilters.minRating) {
         return false;

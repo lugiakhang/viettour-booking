@@ -28,6 +28,14 @@ export class UpdateTourDto {
   thumbnailUrl?: string;
 
   @IsOptional()
+  @IsString()
+  subtitle?: string;
+
+  @IsOptional()
+  @IsString()
+  durationLabel?: string;
+
+  @IsOptional()
   @IsEnum(TourStatus)
   status?: TourStatus;
 }

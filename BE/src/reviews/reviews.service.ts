@@ -66,6 +66,18 @@ export class ReviewsService {
       .getMany();
   }
 
+  findRecent(limit = 6) {
+    return this.reviewRepository
+      .createQueryBuilder('review')
+      .leftJoin('review.user', 'user')
+      .addSelect(['user.id', 'user.fullName', 'user.avatarUrl'])
+      .leftJoinAndSelect('review.tour', 'tour')
+      .where('review.comment IS NOT NULL')
+      .orderBy('review.createdAt', 'DESC')
+      .take(limit)
+      .getMany();
+  }
+
   async remove(id: string, currentUser: { id: string; role: UserRole }) {
     const review = await this.reviewRepository.findOne({
       where: { id },

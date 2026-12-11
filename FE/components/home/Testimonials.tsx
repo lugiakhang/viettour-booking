@@ -1,8 +1,54 @@
+'use client';
+
 import Image from 'next/image';
 import Link from 'next/link';
-import { TESTIMONIALS } from '@/data/home-mock';
+import { useEffect, useState } from 'react';
+import { apiFetch } from '@/lib/api';
+import type { TestimonialItem } from '@/types/tour';
+
+const FALLBACK_AVATAR = 'https://i.pravatar.cc/100?u=viettour-fallback';
+
+interface ApiRecentReview {
+  id: string;
+  rating: number;
+  comment: string | null;
+  user: { id: string; fullName: string; avatarUrl: string | null } | null;
+  tour: { id: string; name: string } | null;
+}
 
 export function Testimonials() {
+  const [items, setItems] = useState<TestimonialItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    apiFetch<ApiRecentReview[]>('/reviews/recent?limit=6', { skipAuth: true })
+      .then((res) => {
+        if (cancelled) return;
+        setItems(
+          res.map((r) => ({
+            id: r.id,
+            name: r.user?.fullName ?? 'Khách hàng VietTour',
+            location: r.tour?.name ?? '',
+            rating: r.rating,
+            quote: r.comment ?? '',
+            avatarUrl: r.user?.avatarUrl || FALLBACK_AVATAR,
+          })),
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setItems([]);
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (!isLoading && items.length === 0) return null;
+
   return (
     <section className="mx-auto w-full max-w-[1440px] px-4 pt-12 sm:px-8 lg:px-12">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -31,34 +77,42 @@ export function Testimonials() {
       </div>
 
       <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-3">
-        {TESTIMONIALS.map((item) => (
-          <article
-            key={item.id}
-            className="flex items-start gap-4 rounded-xl border border-slate-100 bg-white p-5 shadow-sm"
-          >
-            <Image
-              src={item.avatarUrl}
-              alt={item.name}
-              width={56}
-              height={56}
-              className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-[#EAF4FF]"
-            />
-            <div>
-              <div className="flex items-center gap-0.5 text-sm text-[#F6A609]">
-                {Array.from({ length: item.rating }).map((_, idx) => (
-                  <span key={idx}>★</span>
-                ))}
+        {isLoading &&
+          Array.from({ length: 3 }).map((_, idx) => (
+            <div key={idx} className="h-36 animate-pulse rounded-xl bg-slate-100" />
+          ))}
+
+        {!isLoading &&
+          items.map((item) => (
+            <article
+              key={item.id}
+              className="flex items-start gap-4 rounded-xl border border-slate-100 bg-white p-5 shadow-sm"
+            >
+              <Image
+                src={item.avatarUrl}
+                alt={item.name}
+                width={56}
+                height={56}
+                className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-[#EAF4FF]"
+              />
+              <div>
+                <div className="flex items-center gap-0.5 text-sm text-[#F6A609]">
+                  {Array.from({ length: item.rating }).map((_, idx) => (
+                    <span key={idx}>★</span>
+                  ))}
+                </div>
+                <p className="mt-1.5 text-xs italic leading-relaxed text-[#555555]">
+                  {item.quote}
+                </p>
+                <p className="mt-2.5 text-xs font-bold text-[#15355E]">
+                  {item.name}
+                </p>
+                {item.location && (
+                  <p className="text-[11px] text-[#777777]">Đã trải nghiệm: {item.location}</p>
+                )}
               </div>
-              <p className="mt-1.5 text-xs italic leading-relaxed text-[#555555]">
-                {item.quote}
-              </p>
-              <p className="mt-2.5 text-xs font-bold text-[#15355E]">
-                {item.name}
-              </p>
-              <p className="text-[11px] text-[#777777]">{item.location}</p>
-            </div>
-          </article>
-        ))}
+            </article>
+          ))}
       </div>
     </section>
   );

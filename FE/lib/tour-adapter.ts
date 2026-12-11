@@ -1,11 +1,12 @@
 import type { Category, Region, Tour, TourDetail, TourDetailReview, TourScheduleOption } from '@/types/tour';
 
 /**
- * Backend `Tour` entity chỉ lưu: name, description, price, category, thumbnailUrl, status,
- * images[], schedules[], reviews[]. KHÔNG có: subtitle, duration/durationDays, location, style,
- * discountPercent/originalPrice, highlights, itinerary (lịch trình từng ngày), included/excluded,
- * departureFrom/travelTimeLabel. Các field này được FE mock trước đây tự bịa ra để demo UI.
- * Adapter này map đúng field thật có, phần còn lại dùng fallback rỗng/hợp lý thay vì bịa dữ liệu giả.
+ * Backend `Tour` entity lưu: name, description, price, category, thumbnailUrl, subtitle,
+ * durationLabel, status, images[], schedules[], reviews[]. `GET /tours` (danh sách) còn trả
+ * thêm `avgRating`/`reviewCount` tính sẵn từ bảng reviews (không load relation reviews đầy đủ).
+ * KHÔNG có: location/style riêng biệt, discountPercent/originalPrice, highlights, itinerary
+ * (lịch trình từng ngày), included/excluded, departureFrom/travelTimeLabel — các field này
+ * dùng fallback rỗng/hợp lý thay vì bịa dữ liệu giả.
  */
 
 export interface ApiTourSummary {
@@ -14,8 +15,12 @@ export interface ApiTourSummary {
   description: string;
   price: string | number;
   thumbnailUrl: string | null;
+  subtitle?: string | null;
+  durationLabel?: string | null;
   status: string;
   category: { id: string; name: string; region: Region };
+  avgRating?: number;
+  reviewCount?: number;
 }
 
 export interface ApiTourDetail extends ApiTourSummary {
@@ -46,28 +51,58 @@ const toCategory = (c: { id: string; name: string; region: Region }): Category =
   region: c.region,
 });
 
+/**
+ * `durationLabel` lưu tự do (vd "2 ngày 1 đêm") do admin nhập tay, không theo đúng mã cố định
+ * ('1N'/'2N1Đ'/'3N2Đ'/'4N3Đ'/'5N+') mà bộ lọc Tour Listing dùng — parse ra số ngày/đêm thật để
+ * suy ra đúng mã, tránh so sánh chuỗi sai lệch khiến filter "Thời lượng" không bao giờ khớp.
+ */
+function parseDurationDays(durationLabel: string | null | undefined): number {
+  if (!durationLabel) return 0;
+  const dayMatch = durationLabel.match(/(\d+)\s*ngày/);
+  return dayMatch ? Number(dayMatch[1]) : 0;
+}
+
+function parseDurationCode(durationLabel: string | null | undefined, durationDays: number): string {
+  if (!durationLabel) return '';
+  if (durationDays >= 5) return '5N+';
+  if (durationDays === 1) return '1N';
+  const nightMatch = durationLabel.match(/(\d+)\s*đêm/);
+  if (durationDays > 0 && nightMatch) return `${durationDays}N${nightMatch[1]}Đ`;
+  return '';
+}
+
 export function mapApiTourToTour(api: ApiTourSummary): Tour {
+  const reviewCount = api.reviewCount ?? 0;
+  const rating = api.avgRating ?? 0;
+  const durationDays = parseDurationDays(api.durationLabel);
   return {
     id: api.id,
     name: api.name,
-    subtitle: '',
-    duration: '',
-    durationDays: 0,
+    subtitle: api.subtitle ?? '',
+    duration: api.durationLabel ?? '',
+    durationCode: parseDurationCode(api.durationLabel, durationDays),
+    durationDays,
     location: api.category.name,
     price: Number(api.price),
-    rating: 0,
-    reviewCountLabel: 'Chưa có đánh giá',
-    reviewCount: 0,
+    rating,
+    reviewCountLabel: reviewCount > 0 ? `${reviewCount} đánh giá` : 'Chưa có đánh giá',
+    reviewCount,
     thumbnailUrl: api.thumbnailUrl || FALLBACK_THUMBNAIL,
-    style: 'van_hoa',
     category: toCategory(api.category),
   };
 }
 
 export function mapApiTourToTourDetail(api: ApiTourDetail): TourDetail {
   const reviews = api.reviews ?? [];
-  const reviewCount = reviews.length;
-  const rating = reviewCount > 0 ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviewCount : 0;
+  // `GET /tours/:id` trả reviews đầy đủ (tính rating chính xác từ đó); `GET /tours` (danh sách)
+  // không load relation reviews, nhưng có sẵn avgRating/reviewCount tính trước — dùng cái đó.
+  const hasDetailedReviews = api.reviews !== undefined;
+  let reviewCount = api.reviewCount ?? 0;
+  let rating = api.avgRating ?? 0;
+  if (hasDetailedReviews) {
+    reviewCount = reviews.length;
+    rating = reviewCount > 0 ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviewCount : 0;
+  }
 
   const schedules: TourScheduleOption[] = (api.schedules ?? []).map((s) => ({
     id: s.id,

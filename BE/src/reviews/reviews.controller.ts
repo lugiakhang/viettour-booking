@@ -6,6 +6,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { ReviewsService } from './reviews.service.js';
@@ -27,6 +28,11 @@ export class ReviewsController {
   @Get('tours/:id/reviews')
   findByTour(@Param('id', ParseUUIDPipe) tourId: string) {
     return this.reviewsService.findByTour(tourId);
+  }
+
+  @Get('reviews/recent')
+  findRecent(@Query('limit') limit?: string) {
+    return this.reviewsService.findRecent(limit ? Number(limit) : 6);
   }
 
   @UseGuards(JwtAuthGuard)
