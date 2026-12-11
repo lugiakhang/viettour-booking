@@ -8,6 +8,9 @@ export class ChatbotConfig {
   @Column({ type: 'text' })
   systemPrompt: string;
 
+  @Column({ type: 'varchar', nullable: true })
+  apiKey: string | null;
+
   @UpdateDateColumn()
   updatedAt: Date;
 }
