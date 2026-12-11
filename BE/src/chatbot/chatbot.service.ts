@@ -15,7 +15,7 @@ export class ChatbotService {
     private readonly configRepository: Repository<ChatbotConfig>,
   ) {}
 
-  async getConfig() {
+  private async getConfigEntity() {
     const configs = await this.configRepository.find({ take: 1 });
     if (configs.length > 0) {
       return configs[0];
@@ -24,19 +24,32 @@ export class ChatbotService {
     return this.configRepository.save(created);
   }
 
+  async getConfig() {
+    const config = await this.getConfigEntity();
+    return {
+      id: config.id,
+      systemPrompt: config.systemPrompt,
+      hasApiKey: Boolean(config.apiKey || process.env.OPENROUTER_API_KEY),
+      updatedAt: config.updatedAt,
+    };
+  }
+
   async updateConfig(dto: UpdateChatbotConfigDto) {
-    const config = await this.getConfig();
+    const config = await this.getConfigEntity();
     config.systemPrompt = dto.systemPrompt;
-    return this.configRepository.save(config);
+    if (dto.apiKey) {
+      config.apiKey = dto.apiKey;
+    }
+    await this.configRepository.save(config);
+    return this.getConfig();
   }
 
   async sendMessage(dto: ChatMessageDto) {
-    const apiKey = process.env.OPENROUTER_API_KEY;
+    const config = await this.getConfigEntity();
+    const apiKey = config.apiKey || process.env.OPENROUTER_API_KEY;
     if (!apiKey) {
       throw new ServiceUnavailableException('Chưa cấu hình OPENROUTER_API_KEY');
     }
-
-    const config = await this.getConfig();
     const model = process.env.OPENROUTER_MODEL ?? 'google/gemini-2.0-flash-exp:free';
     const messages = [
       { role: 'system', content: config.systemPrompt },
