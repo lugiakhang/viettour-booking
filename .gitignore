@@ -9,6 +9,10 @@ dist/
 .next/
 out/
 build/
+*.tsbuildinfo
+
+# File upload tạm (ảnh biên lai thanh toán, ...)
+BE/uploads/
 
 # Environment variables / secrets
 .env
@@ -23,3 +27,7 @@ Thumbs.db
 # Logs
 *.log
 npm-debug.log*
+
+# Ảnh chụp màn hình test tạm ở root project (Playwright, debug...)
+/*.png
+.playwright-mcp/
