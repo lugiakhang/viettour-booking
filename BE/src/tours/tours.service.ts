@@ -51,8 +51,9 @@ export class ToursService {
       .take(limit);
 
     const [items, total] = await qb.getManyAndCount();
+    const itemsWithRating = await this.attachRatingStats(items);
     return {
-      items,
+      items: itemsWithRating,
       meta: {
         total,
         page,
@@ -62,6 +63,33 @@ export class ToursService {
     };
   }
 
+  private async attachRatingStats(tours: Tour[]) {
+    if (tours.length === 0) return tours;
+    const tourIds = tours.map((tour) => tour.id);
+    const stats = await this.tourRepository
+      .createQueryBuilder('tour')
+      .leftJoin('tour.reviews', 'review')
+      .select('tour.id', 'tourId')
+      .addSelect('COALESCE(AVG(review.rating), 0)', 'avgRating')
+      .addSelect('COUNT(review.id)', 'reviewCount')
+      .where('tour.id IN (:...tourIds)', { tourIds })
+      .groupBy('tour.id')
+      .getRawMany<{ tourId: string; avgRating: string; reviewCount: string }>();
+
+    const statsMap = new Map(
+      stats.map((row) => [
+        row.tourId,
+        { avgRating: Number(row.avgRating), reviewCount: Number(row.reviewCount) },
+      ]),
+    );
+
+    return tours.map((tour) => ({
+      ...tour,
+      avgRating: statsMap.get(tour.id)?.avgRating ?? 0,
+      reviewCount: statsMap.get(tour.id)?.reviewCount ?? 0,
+    }));
+  }
+
   async findOne(id: string) {
     const tour = await this.tourRepository.findOne({
       where: { id },
@@ -69,7 +97,7 @@ export class ToursService {
         category: true,
         images: true,
         schedules: true,
-        reviews: true,
+        reviews: { user: true },
       },
       order: {
         schedules: { departureDate: 'ASC' },
@@ -92,6 +120,8 @@ export class ToursService {
       description: dto.description,
       price: dto.price,
       thumbnailUrl: dto.thumbnailUrl,
+      subtitle: dto.subtitle,
+      durationLabel: dto.durationLabel,
       status: dto.status,
       category,
     });
@@ -119,6 +149,8 @@ export class ToursService {
     if (dto.description !== undefined) tour.description = dto.description;
     if (dto.price !== undefined) tour.price = dto.price;
     if (dto.thumbnailUrl !== undefined) tour.thumbnailUrl = dto.thumbnailUrl;
+    if (dto.subtitle !== undefined) tour.subtitle = dto.subtitle;
+    if (dto.durationLabel !== undefined) tour.durationLabel = dto.durationLabel;
     if (dto.status !== undefined) tour.status = dto.status;
 
     return this.tourRepository.save(tour);
@@ -167,6 +199,19 @@ export class ToursService {
     }
     await this.tourImageRepository.remove(image);
     return { message: 'Đã xóa ảnh tour' };
+  }
+
+  async findUpcomingSchedules(limit = 6) {
+    const today = new Date().toISOString().slice(0, 10);
+    return this.tourScheduleRepository
+      .createQueryBuilder('schedule')
+      .leftJoinAndSelect('schedule.tour', 'tour')
+      .leftJoinAndSelect('tour.category', 'category')
+      .where('schedule.departureDate >= :today', { today })
+      .andWhere('schedule.bookedSeats < schedule.maxSeats')
+      .orderBy('schedule.departureDate', 'ASC')
+      .take(limit)
+      .getMany();
   }
 
   async findSchedules(tourId: string) {

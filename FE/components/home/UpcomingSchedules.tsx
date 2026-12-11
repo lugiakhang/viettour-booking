@@ -1,10 +1,62 @@
+'use client';
+
 import Image from 'next/image';
 import Link from 'next/link';
-import { UPCOMING_SCHEDULES } from '@/data/home-mock';
+import { useEffect, useState } from 'react';
+import { apiFetch } from '@/lib/api';
+import { FALLBACK_THUMBNAIL } from '@/lib/tour-adapter';
+import type { TourScheduleItem } from '@/types/tour';
 
 const formatPrice = (price: number) => `${price.toLocaleString('vi-VN')}đ`;
 
+interface ApiUpcomingSchedule {
+  id: string;
+  departureDate: string;
+  maxSeats: number;
+  bookedSeats: number;
+  priceOverride: string | number | null;
+  tour: {
+    id: string;
+    name: string;
+    price: string | number;
+    thumbnailUrl: string | null;
+  };
+}
+
 export function UpcomingSchedules() {
+  const [items, setItems] = useState<TourScheduleItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    apiFetch<ApiUpcomingSchedule[]>('/tours/schedules/upcoming?limit=6', { skipAuth: true })
+      .then((res) => {
+        if (cancelled) return;
+        setItems(
+          res.map((s) => ({
+            id: s.id,
+            tourId: s.tour.id,
+            tourName: s.tour.name,
+            thumbnailUrl: s.tour.thumbnailUrl || FALLBACK_THUMBNAIL,
+            departureDate: new Date(s.departureDate).toLocaleDateString('vi-VN'),
+            availableSeats: Math.max(0, s.maxSeats - s.bookedSeats),
+            price: Number(s.priceOverride ?? s.tour.price),
+          })),
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setItems([]);
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (!isLoading && items.length === 0) return null;
+
   return (
     <section className="mx-auto w-full max-w-[1440px] px-4 pt-12 sm:px-8 lg:px-12">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -44,46 +96,51 @@ export function UpcomingSchedules() {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {UPCOMING_SCHEDULES.map((item) => (
-              <tr key={item.id} className="hover:bg-slate-50/70">
-                <td className="px-5 py-3.5">
-                  <div className="flex items-center gap-3">
-                    <Image
-                      src={item.thumbnailUrl}
-                      alt={item.tourName}
-                      width={56}
-                      height={40}
-                      className="h-10 w-14 rounded-md object-cover"
-                    />
-                    <span className="font-semibold text-[#15355E]">
-                      {item.tourName}
+            {isLoading &&
+              Array.from({ length: 4 }).map((_, idx) => (
+                <tr key={idx}>
+                  <td colSpan={5} className="px-5 py-3.5">
+                    <div className="h-10 animate-pulse rounded-md bg-slate-100" />
+                  </td>
+                </tr>
+              ))}
+
+            {!isLoading &&
+              items.map((item) => (
+                <tr key={item.id} className="hover:bg-slate-50/70">
+                  <td className="px-5 py-3.5">
+                    <div className="flex items-center gap-3">
+                      <Image
+                        src={item.thumbnailUrl}
+                        alt={item.tourName}
+                        width={56}
+                        height={40}
+                        className="h-10 w-14 rounded-md object-cover"
+                      />
+                      <span className="font-semibold text-[#15355E]">
+                        {item.tourName}
+                      </span>
+                    </div>
+                  </td>
+                  <td className="px-4 py-3.5 text-[#555555]">{item.departureDate}</td>
+                  <td className="px-4 py-3.5">
+                    <span className="inline-block rounded-full bg-[#E8F7EC] px-3 py-1 text-xs font-semibold text-[#2E9E52]">
+                      Còn {item.availableSeats} chỗ
                     </span>
-                  </div>
-                </td>
-                <td className="px-4 py-3.5 text-[#555555]">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span>📅</span>
-                    <span>{item.departureDate}</span>
-                  </span>
-                </td>
-                <td className="px-4 py-3.5">
-                  <span className="inline-block rounded-full bg-[#E8F7EC] px-3 py-1 text-xs font-semibold text-[#2E9E52]">
-                    Còn {item.availableSeats} chỗ
-                  </span>
-                </td>
-                <td className="px-4 py-3.5 font-bold text-[#F97316]">
-                  {formatPrice(item.price)}
-                </td>
-                <td className="px-5 py-3.5 text-right">
-                  <Link
-                    href={`/tours/${item.tourId}/book?scheduleId=${item.id}`}
-                    className="inline-block rounded-lg bg-[#F97316] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#ea660c]"
-                  >
-                    Đặt ngay
-                  </Link>
-                </td>
-              </tr>
-            ))}
+                  </td>
+                  <td className="px-4 py-3.5 font-bold text-[#F97316]">
+                    {formatPrice(item.price)}
+                  </td>
+                  <td className="px-5 py-3.5 text-right">
+                    <Link
+                      href={`/tours/${item.tourId}/book?scheduleId=${item.id}`}
+                      className="inline-block rounded-lg bg-[#F97316] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#ea660c]"
+                    >
+                      Đặt ngay
+                    </Link>
+                  </td>
+                </tr>
+              ))}
           </tbody>
         </table>
       </div>

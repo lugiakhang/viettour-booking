@@ -31,6 +31,11 @@ export class ToursController {
     return this.toursService.findAll(query);
   }
 
+  @Get('schedules/upcoming')
+  findUpcomingSchedules(@Query('limit') limit?: string) {
+    return this.toursService.findUpcomingSchedules(limit ? Number(limit) : 6);
+  }
+
   @Get(':id')
   findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.toursService.findOne(id);

@@ -38,6 +38,12 @@ export class Tour {
   @Column({ nullable: true })
   thumbnailUrl: string;
 
+  @Column({ nullable: true })
+  subtitle: string;
+
+  @Column({ nullable: true })
+  durationLabel: string;
+
   @Column({ type: 'enum', enum: TourStatus, default: TourStatus.ACTIVE })
   status: TourStatus;
 

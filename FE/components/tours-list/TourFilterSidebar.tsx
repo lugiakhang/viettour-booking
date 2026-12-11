@@ -1,12 +1,11 @@
 'use client';
 
-import type { Region, TourStyle } from '@/types/tour';
+import type { Region } from '@/types/tour';
 
 export interface TourFilterState {
   maxPrice: number;
   durations: string[];
   regions: (Region | 'tay_nguyen')[];
-  styles: TourStyle[];
   minRating: number | null;
 }
 
@@ -30,13 +29,6 @@ const REGION_OPTIONS: { value: Region | 'tay_nguyen'; label: string }[] = [
   { value: 'mien_trung', label: 'Miền Trung' },
   { value: 'mien_nam', label: 'Miền Nam' },
   { value: 'tay_nguyen', label: 'Tây Nguyên' },
-];
-
-const STYLE_OPTIONS: { value: TourStyle; label: string }[] = [
-  { value: 'bien', label: 'Biển' },
-  { value: 'nui', label: 'Núi' },
-  { value: 'van_hoa', label: 'Văn hóa - Lịch sử' },
-  { value: 'nghi_duong', label: 'Nghỉ dưỡng' },
 ];
 
 function toggleArrayItem<T>(list: T[], item: T): T[] {
@@ -131,34 +123,6 @@ export function TourFilterSidebar({
                     onChange({
                       ...filters,
                       regions: toggleArrayItem(filters.regions, opt.value),
-                    })
-                  }
-                  className="h-4 w-4 rounded border-slate-300 accent-[#F97316]"
-                />
-                <span>{opt.label}</span>
-              </label>
-            ))}
-          </div>
-        </div>
-
-        <div className="py-4">
-          <div className="flex items-center gap-2 font-bold text-[#15355E]">
-            <span className="text-[#F6A609]">★</span>
-            <span>Loại hình</span>
-          </div>
-          <div className="mt-2.5 space-y-2">
-            {STYLE_OPTIONS.map((opt) => (
-              <label
-                key={opt.value}
-                className="flex cursor-pointer items-center gap-2.5 text-xs text-[#333333]"
-              >
-                <input
-                  type="checkbox"
-                  checked={filters.styles.includes(opt.value)}
-                  onChange={() =>
-                    onChange({
-                      ...filters,
-                      styles: toggleArrayItem(filters.styles, opt.value),
                     })
                   }
                   className="h-4 w-4 rounded border-slate-300 accent-[#F97316]"
