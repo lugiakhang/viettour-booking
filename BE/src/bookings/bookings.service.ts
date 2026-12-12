@@ -203,4 +203,21 @@ export class BookingsService {
       return manager.getRepository(Booking).save(booking);
     });
   }
+
+  async cancelMyBooking(userId: string, bookingId: string) {
+    const booking = await this.bookingRepository.findOne({
+      where: { id: bookingId },
+      relations: { user: true },
+    });
+    if (!booking) {
+      throw new NotFoundException('Đơn đặt tour không tồn tại');
+    }
+    if (booking.user.id !== userId) {
+      throw new ForbiddenException('Bạn không có quyền hủy đơn đặt tour này');
+    }
+    if (booking.status !== BookingStatus.PENDING) {
+      throw new BadRequestException('Chỉ có thể hủy đơn đang chờ xác nhận');
+    }
+    return this.updateStatus(bookingId, { status: BookingStatus.CANCELLED });
+  }
 }

@@ -77,4 +77,92 @@ export class ReportsService {
       count: Number(row.count),
     }));
   }
+
+  private applyDateRange(
+    qb: ReturnType<Repository<Booking>['createQueryBuilder']>,
+    query: RevenueQueryDto,
+  ) {
+    if (query.from) {
+      qb.andWhere('booking.createdAt >= :from', { from: new Date(query.from) });
+    }
+    if (query.to) {
+      const toDate = new Date(query.to);
+      toDate.setHours(23, 59, 59, 999);
+      qb.andWhere('booking.createdAt <= :to', { to: toDate });
+    }
+    return qb;
+  }
+
+  async getRevenueByDay(query: RevenueQueryDto) {
+    const qb = this.bookingRepository
+      .createQueryBuilder('booking')
+      .select("TO_CHAR(booking.createdAt, 'YYYY-MM-DD')", 'day')
+      .addSelect('COALESCE(SUM(booking.totalPrice), 0)', 'revenue')
+      .where('booking.status IN (:...statuses)', {
+        statuses: [BookingStatus.CONFIRMED, BookingStatus.COMPLETED],
+      });
+    this.applyDateRange(qb, query);
+    const rows = await qb
+      .groupBy("TO_CHAR(booking.createdAt, 'YYYY-MM-DD')")
+      .orderBy('day', 'ASC')
+      .getRawMany<{ day: string; revenue: string }>();
+
+    return rows.map((row) => ({ day: row.day, revenue: Number(row.revenue) }));
+  }
+
+  async getRevenueByRegion(query: RevenueQueryDto) {
+    const qb = this.bookingRepository
+      .createQueryBuilder('booking')
+      .innerJoin('booking.tourSchedule', 'schedule')
+      .innerJoin('schedule.tour', 'tour')
+      .innerJoin('tour.category', 'category')
+      .select('category.region', 'region')
+      .addSelect('COALESCE(SUM(booking.totalPrice), 0)', 'revenue')
+      .where('booking.status IN (:...statuses)', {
+        statuses: [BookingStatus.CONFIRMED, BookingStatus.COMPLETED],
+      });
+    this.applyDateRange(qb, query);
+    const rows = await qb
+      .groupBy('category.region')
+      .getRawMany<{ region: string; revenue: string }>();
+
+    return rows.map((row) => ({ region: row.region, revenue: Number(row.revenue) }));
+  }
+
+  async exportCsv(query: RevenueQueryDto) {
+    const [revenue, byStatus, topTours, byDay] = await Promise.all([
+      this.getRevenue(query),
+      this.getBookingsByStatus(),
+      this.getTopTours(),
+      this.getRevenueByDay(query),
+    ]);
+
+    const lines: string[] = [];
+    lines.push('BAO CAO THONG KE VIETTOUR');
+    lines.push(`Khoang thoi gian,${revenue.from ?? 'tat ca'},${revenue.to ?? 'tat ca'}`);
+    lines.push('');
+    lines.push('Tong quan');
+    lines.push('Tong doanh thu,Tong don (da duyet/hoan thanh)');
+    lines.push(`${revenue.totalRevenue},${revenue.totalBookings}`);
+    lines.push('');
+    lines.push('Doanh thu theo ngay');
+    lines.push('Ngay,Doanh thu');
+    for (const row of byDay) {
+      lines.push(`${row.day},${row.revenue}`);
+    }
+    lines.push('');
+    lines.push('So don theo trang thai');
+    lines.push('Trang thai,So luong');
+    for (const row of byStatus) {
+      lines.push(`${row.status},${row.count}`);
+    }
+    lines.push('');
+    lines.push('Top tour ban chay');
+    lines.push('Ten tour,So don,Doanh thu');
+    for (const row of topTours) {
+      lines.push(`"${row.tourName.replace(/"/g, '""')}",${row.bookingCount},${row.revenue}`);
+    }
+
+    return lines.join('\n');
+  }
 }

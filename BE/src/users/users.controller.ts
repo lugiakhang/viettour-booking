@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -6,9 +7,17 @@ import {
   Param,
   ParseUUIDPipe,
   Patch,
+  Post,
   Query,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { diskStorage } from 'multer';
+import { extname, join } from 'node:path';
+import { mkdirSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { UsersService } from './users.service.js';
 import { UpdateProfileDto } from './dto/update-profile.dto.js';
 import { AdminUpdateUserDto } from './dto/admin-update-user.dto.js';
@@ -19,6 +28,8 @@ import { Roles } from '../auth/decorators/roles.decorator.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import { UserRole } from '../entities/user.entity.js';
 
+const avatarUploadDir = join(process.cwd(), 'uploads', 'avatars');
+
 @UseGuards(JwtAuthGuard)
 @Controller('users')
 export class UsersController {
@@ -27,6 +38,36 @@ export class UsersController {
   @Patch('me')
   updateMe(@CurrentUser() user: { id: string }, @Body() dto: UpdateProfileDto) {
     return this.usersService.updateMe(user.id, dto);
+  }
+
+  @Post('me/avatar')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: diskStorage({
+        destination: (_req, _file, cb) => {
+          mkdirSync(avatarUploadDir, { recursive: true });
+          cb(null, avatarUploadDir);
+        },
+        filename: (_req, file, cb) => {
+          const ext = extname(file.originalname) || '.png';
+          cb(null, `avatar-${Date.now()}-${randomBytes(4).toString('hex')}${ext}`);
+        },
+      }),
+      limits: { fileSize: 5 * 1024 * 1024 },
+      fileFilter: (_req, file, cb) => {
+        if (!file.mimetype.startsWith('image/')) {
+          cb(new BadRequestException('Chỉ chấp nhận file ảnh'), false);
+          return;
+        }
+        cb(null, true);
+      },
+    }),
+  )
+  uploadAvatar(@CurrentUser() user: { id: string }, @UploadedFile() file: Express.Multer.File) {
+    if (!file) {
+      throw new BadRequestException('Vui lòng chọn file ảnh');
+    }
+    return this.usersService.updateAvatar(user.id, `/uploads/avatars/${file.filename}`);
   }
 
   @UseGuards(RolesGuard)
