@@ -49,12 +49,20 @@ export function ForgotPasswordForm() {
         <p className="mt-3 break-all rounded-lg bg-slate-50 px-4 py-2.5 font-mono text-xs text-[#15355E]">
           {resetToken}
         </p>
-        <Link
-          href="/dang-nhap"
-          className="mt-4 inline-block rounded-xl border border-[#15355E] px-6 py-2.5 text-sm font-bold text-[#15355E] hover:bg-slate-50"
-        >
-          Quay lại đăng nhập
-        </Link>
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+          <Link
+            href={`/dat-lai-mat-khau?token=${resetToken}`}
+            className="inline-block rounded-xl bg-[#F97316] px-6 py-2.5 text-sm font-bold text-white shadow hover:bg-[#ea660c]"
+          >
+            Đặt lại mật khẩu ngay
+          </Link>
+          <Link
+            href="/dang-nhap"
+            className="inline-block rounded-xl border border-[#15355E] px-6 py-2.5 text-sm font-bold text-[#15355E] hover:bg-slate-50"
+          >
+            Quay lại đăng nhập
+          </Link>
+        </div>
       </div>
     );
   }

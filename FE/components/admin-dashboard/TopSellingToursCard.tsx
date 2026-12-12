@@ -49,6 +49,7 @@ export function TopSellingToursCard({ tours }: TopSellingToursCardProps) {
                 src={tour.imageUrl}
                 alt={tour.name}
                 fill
+                unoptimized
                 sizes="80px"
                 className="object-cover"
               />

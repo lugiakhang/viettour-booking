@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { apiFetch, ApiError } from '@/lib/api';
 
 export function ContactFormSection() {
   const [fullName, setFullName] = useState('');
@@ -9,14 +10,29 @@ export function ContactFormSection() {
   const [subject, setSubject] = useState('Tư vấn tour');
   const [message, setMessage] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    setSubmitted(true);
-    setFullName('');
-    setEmail('');
-    setPhone('');
-    setMessage('');
+    setError(null);
+    setIsSubmitting(true);
+    try {
+      await apiFetch('/contact-messages', {
+        method: 'POST',
+        body: { fullName, email, phone, subject, message },
+        skipAuth: true,
+      });
+      setSubmitted(true);
+      setFullName('');
+      setEmail('');
+      setPhone('');
+      setMessage('');
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Gửi tin nhắn thất bại, vui lòng thử lại.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -133,16 +149,22 @@ export function ContactFormSection() {
             Cảm ơn bạn đã liên hệ! VietTour sẽ phản hồi trong thời gian sớm nhất.
           </div>
         )}
+        {error && (
+          <div className="rounded-lg bg-[#FDEAEA] px-4 py-2.5 text-xs font-semibold text-[#D6372F]">
+            {error}
+          </div>
+        )}
 
         <button
           type="submit"
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#F97316] py-3 text-sm font-bold text-white shadow transition-colors hover:bg-[#ea660c]"
+          disabled={isSubmitting}
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#F97316] py-3 text-sm font-bold text-white shadow transition-colors hover:bg-[#ea660c] disabled:opacity-60"
         >
           <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M22 2 11 13" />
             <path d="M22 2 15 22l-4-9-9-4 20-7Z" />
           </svg>
-          <span>Gửi tin nhắn →</span>
+          <span>{isSubmitting ? 'Đang gửi...' : 'Gửi tin nhắn →'}</span>
         </button>
       </form>
     </div>

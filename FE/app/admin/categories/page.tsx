@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { apiFetch, ApiError } from '@/lib/api';
+import { useAuth } from '@/lib/auth-context';
 import {
   AdminCategoriesTable,
   type AdminCategoryItem,
@@ -19,6 +20,8 @@ interface TourApiResponse {
 }
 
 export default function AdminCategoriesPage() {
+  const { user } = useAuth();
+  const canManage = user?.role === 'admin';
   const [categories, setCategories] = useState<AdminCategoryItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -91,21 +94,23 @@ export default function AdminCategoriesPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex justify-end">
-        <button
-          type="button"
-          onClick={() => {
-            setEditing(null);
-            setModalOpen(true);
-          }}
-          className="flex items-center gap-1.5 rounded-xl bg-[#F97316] px-4 py-2.5 text-xs font-bold text-white shadow hover:bg-[#ea660c]"
-        >
-          <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6V5Z" />
-          </svg>
-          Thêm danh mục
-        </button>
-      </div>
+      {canManage && (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => {
+              setEditing(null);
+              setModalOpen(true);
+            }}
+            className="flex items-center gap-1.5 rounded-xl bg-[#F97316] px-4 py-2.5 text-xs font-bold text-white shadow hover:bg-[#ea660c]"
+          >
+            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6V5Z" />
+            </svg>
+            Thêm danh mục
+          </button>
+        </div>
+      )}
 
       {error && (
         <div className="rounded-xl border border-[#FDEAEA] bg-[#FFF5F5] px-4 py-3 text-xs font-semibold text-[#D6372F]">
@@ -120,6 +125,7 @@ export default function AdminCategoriesPage() {
       ) : (
         <AdminCategoriesTable
           categories={categories}
+          canManage={canManage}
           onEdit={(cat) => {
             setEditing(cat);
             setModalOpen(true);
@@ -128,7 +134,7 @@ export default function AdminCategoriesPage() {
         />
       )}
 
-      {modalOpen && (
+      {canManage && modalOpen && (
         <CategoryFormModal
           initialCategory={editing}
           onClose={() => {

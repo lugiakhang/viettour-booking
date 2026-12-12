@@ -2,7 +2,9 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useAuth } from '@/lib/auth-context';
+import { useFavorites } from '@/lib/favorites-context';
 import type { TourDetail } from '@/types/tour';
 
 export type SortOption = 'popular' | 'price_asc' | 'price_desc' | 'rating_desc';
@@ -26,12 +28,16 @@ export function TourListGrid({
   totalPages,
   onPageChange,
 }: TourListGridProps) {
-  const [favorites, setFavorites] = useState<string[]>([]);
+  const { user } = useAuth();
+  const router = useRouter();
+  const { isFavorite, toggleFavorite } = useFavorites();
 
-  const toggleFavorite = (id: string) => {
-    setFavorites((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-    );
+  const handleToggleFavorite = (id: string) => {
+    if (!user) {
+      router.push('/dang-nhap');
+      return;
+    }
+    toggleFavorite(id);
   };
 
   return (
@@ -68,7 +74,7 @@ export function TourListGrid({
       ) : (
         <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {tours.map((tour) => {
-            const isFav = favorites.includes(tour.id);
+            const isFav = isFavorite(tour.id);
             return (
               <article
                 key={tour.id}
@@ -79,6 +85,7 @@ export function TourListGrid({
                     src={tour.thumbnailUrl}
                     alt={tour.name}
                     fill
+                    unoptimized
                     sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw"
                     className="object-cover"
                   />
@@ -88,7 +95,7 @@ export function TourListGrid({
                   <button
                     type="button"
                     aria-label="Yêu thích"
-                    onClick={() => toggleFavorite(tour.id)}
+                    onClick={() => handleToggleFavorite(tour.id)}
                     className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur transition hover:bg-black/55"
                   >
                     <span className={isFav ? 'text-[#F97316]' : 'text-white'}>

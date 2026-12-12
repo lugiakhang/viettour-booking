@@ -78,6 +78,7 @@ export function PopularTours() {
                   src={tour.thumbnailUrl}
                   alt={tour.name}
                   fill
+                  unoptimized
                   sizes="(max-width: 640px) 100vw, (max-width: 1024px) 33vw, 17vw"
                   className="object-cover"
                 />

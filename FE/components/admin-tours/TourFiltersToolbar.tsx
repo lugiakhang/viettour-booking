@@ -14,6 +14,7 @@ interface TourFiltersToolbarProps {
   onCategoryChange: (val: string) => void;
   onStatusChange: (val: string) => void;
   onAddNew: () => void;
+  canManage?: boolean;
 }
 
 export function TourFiltersToolbar({
@@ -25,6 +26,7 @@ export function TourFiltersToolbar({
   onCategoryChange,
   onStatusChange,
   onAddNew,
+  canManage = true,
 }: TourFiltersToolbarProps) {
   return (
     <div className="space-y-4">
@@ -82,14 +84,16 @@ export function TourFiltersToolbar({
           </select>
         </div>
 
-        <button
-          type="button"
-          onClick={onAddNew}
-          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#F97316] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#ea660c]"
-        >
-          <span>+</span>
-          <span>Thêm tour mới</span>
-        </button>
+        {canManage && (
+          <button
+            type="button"
+            onClick={onAddNew}
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#F97316] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#ea660c]"
+          >
+            <span>+</span>
+            <span>Thêm tour mới</span>
+          </button>
+        )}
       </div>
     </div>
   );

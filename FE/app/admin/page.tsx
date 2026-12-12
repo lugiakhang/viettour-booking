@@ -4,8 +4,8 @@ import { useEffect, useState } from 'react';
 import { apiFetch, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { DashboardStatsCards } from '@/components/admin-dashboard/DashboardStatsCards';
-import { RevenueChartSection } from '@/components/admin-dashboard/RevenueChartSection';
-import { RegionPieChartSection } from '@/components/admin-dashboard/RegionPieChartSection';
+import { RevenueChartSection, type RevenueByDayPoint } from '@/components/admin-dashboard/RevenueChartSection';
+import { RegionPieChartSection, type RevenueByRegionPoint } from '@/components/admin-dashboard/RegionPieChartSection';
 import { RecentBookingsTable, type RecentBookingRow } from '@/components/admin-dashboard/RecentBookingsTable';
 import { TopSellingToursCard, type TopTourRow } from '@/components/admin-dashboard/TopSellingToursCard';
 
@@ -41,6 +41,8 @@ export default function AdminDashboardPage() {
   const [pendingCount, setPendingCount] = useState(0);
   const [recentBookings, setRecentBookings] = useState<RecentBookingRow[]>([]);
   const [topTours, setTopTours] = useState<TopTourRow[]>([]);
+  const [revenueByDay, setRevenueByDay] = useState<RevenueByDayPoint[]>([]);
+  const [revenueByRegion, setRevenueByRegion] = useState<RevenueByRegionPoint[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -61,12 +63,16 @@ export default function AdminDashboardPage() {
         setPendingCount(bookingsRes.filter((b) => b.status === 'pending').length);
 
         if (isAdmin) {
-          const [revenueRes, statusRes, topToursRes] = await Promise.all([
+          const [revenueRes, statusRes, topToursRes, byDayRes, byRegionRes] = await Promise.all([
             apiFetch<RevenueResponse>('/reports/revenue'),
             apiFetch<StatusCountResponse[]>('/reports/bookings-by-status'),
             apiFetch<TopTourResponse[]>('/reports/top-tours'),
+            apiFetch<RevenueByDayPoint[]>('/reports/revenue-by-day'),
+            apiFetch<RevenueByRegionPoint[]>('/reports/revenue-by-region'),
           ]);
           setRevenue(revenueRes);
+          setRevenueByDay(byDayRes);
+          setRevenueByRegion(byRegionRes);
           setPendingCount(statusRes.find((s) => s.status === 'pending')?.count ?? 0);
           setTopTours(
             topToursRes.slice(0, 3).map((t, idx) => ({
@@ -100,10 +106,8 @@ export default function AdminDashboardPage() {
           />
 
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.5fr_1fr]">
-            {/* Backend chưa có API trả doanh thu theo từng ngày / theo khu vực (chỉ có tổng theo khoảng ngày),
-                nên 2 biểu đồ dưới đây tạm giữ dữ liệu minh họa cho tới khi có endpoint time-series thật. */}
-            <RevenueChartSection />
-            <RegionPieChartSection />
+            <RevenueChartSection data={revenueByDay} />
+            <RegionPieChartSection data={revenueByRegion} />
           </div>
 
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.6fr_1fr]">

@@ -70,6 +70,7 @@ const STATUS_BADGE: Record<
 };
 
 const formatPrice = (price: number) => `${price.toLocaleString('vi-VN')}đ`;
+const PAGE_SIZE = 5;
 
 export function BookingHistoryList() {
   const [filter, setFilter] = useState<'all' | OrderStatus>('all');
@@ -77,6 +78,7 @@ export function BookingHistoryList() {
   const [bookings, setBookings] = useState<BookingHistoryItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -125,6 +127,27 @@ export function BookingHistoryList() {
     if (filter === 'all') return bookings;
     return bookings.filter((b) => b.status === filter);
   }, [bookings, filter]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredBookings.length / PAGE_SIZE));
+  const pagedBookings = useMemo(
+    () => filteredBookings.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    [filteredBookings, page],
+  );
+
+  const handleCancel = async (bookingId: string) => {
+    if (!confirm('Bạn chắc chắn muốn hủy đơn đặt tour này?')) return;
+    setCancellingId(bookingId);
+    try {
+      await apiFetch(`/bookings/${bookingId}/cancel`, { method: 'PATCH' });
+      setBookings((prev) =>
+        prev.map((b) => (b.id === bookingId ? { ...b, status: 'cancelled' } : b)),
+      );
+    } catch (err) {
+      alert(err instanceof ApiError ? err.message : 'Hủy đơn thất bại, vui lòng thử lại.');
+    } finally {
+      setCancellingId(null);
+    }
+  };
 
   const tabs: { key: 'all' | OrderStatus; label: string; count: number }[] = [
     { key: 'all', label: 'Tất cả', count: counts.all },
@@ -191,7 +214,7 @@ export function BookingHistoryList() {
       )}
 
       <div className="space-y-3">
-        {filteredBookings.map((booking) => {
+        {pagedBookings.map((booking) => {
           const badge = STATUS_BADGE[booking.status];
           return (
             <article
@@ -203,6 +226,7 @@ export function BookingHistoryList() {
                   src={booking.thumbnailUrl}
                   alt={booking.tourName}
                   fill
+                  unoptimized
                   sizes="120px"
                   className="object-cover"
                 />
@@ -264,6 +288,16 @@ export function BookingHistoryList() {
                     <span>→</span>
                   </Link>
                 )}
+                {booking.status === 'pending' && (
+                  <button
+                    type="button"
+                    disabled={cancellingId === booking.id}
+                    onClick={() => handleCancel(booking.id)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#D6372F] px-4 py-2 text-xs font-bold text-[#D6372F] transition-colors hover:bg-[#FDEAEA] disabled:opacity-50"
+                  >
+                    <span>{cancellingId === booking.id ? 'Đang hủy...' : 'Hủy đơn'}</span>
+                  </button>
+                )}
                 {booking.status === 'completed' && (
                   <Link
                     href={`/danh-gia/${booking.id}`}
@@ -286,36 +320,38 @@ export function BookingHistoryList() {
         })}
       </div>
 
-      <div className="flex items-center justify-center gap-2 pt-2 text-xs">
-        <button
-          type="button"
-          onClick={() => setPage((p) => Math.max(1, p - 1))}
-          className="flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 bg-white text-[#555555] hover:bg-slate-50"
-        >
-          ‹
-        </button>
-        {[1, 2].map((num) => (
+      {totalPages > 1 && (
+        <div className="flex items-center justify-center gap-2 pt-2 text-xs">
           <button
-            key={num}
             type="button"
-            onClick={() => setPage(num)}
-            className={`h-8 w-8 rounded-md font-semibold ${
-              page === num
-                ? 'bg-[#1A73C7] text-white'
-                : 'border border-slate-200 bg-white text-[#555555] hover:bg-slate-50'
-            }`}
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            className="flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 bg-white text-[#555555] hover:bg-slate-50"
           >
-            {num}
+            ‹
           </button>
-        ))}
-        <button
-          type="button"
-          onClick={() => setPage((p) => Math.min(2, p + 1))}
-          className="flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 bg-white text-[#555555] hover:bg-slate-50"
-        >
-          ›
-        </button>
-      </div>
+          {Array.from({ length: totalPages }, (_, i) => i + 1).map((num) => (
+            <button
+              key={num}
+              type="button"
+              onClick={() => setPage(num)}
+              className={`h-8 w-8 rounded-md font-semibold ${
+                page === num
+                  ? 'bg-[#1A73C7] text-white'
+                  : 'border border-slate-200 bg-white text-[#555555] hover:bg-slate-50'
+              }`}
+            >
+              {num}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            className="flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 bg-white text-[#555555] hover:bg-slate-50"
+          >
+            ›
+          </button>
+        </div>
+      )}
     </div>
   );
 }

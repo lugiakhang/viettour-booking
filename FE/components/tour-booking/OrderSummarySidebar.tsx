@@ -55,6 +55,7 @@ export function OrderSummarySidebar({
             src={tour.thumbnailUrl}
             alt={tour.name}
             fill
+            unoptimized
             sizes="340px"
             className="object-cover"
           />
