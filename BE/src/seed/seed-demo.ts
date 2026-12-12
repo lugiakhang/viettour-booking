@@ -1,11 +1,15 @@
 /**
- * Script seed dữ liệu demo cho VietTour — dùng để đưa DB về trạng thái sạch, đủ dữ liệu
- * đẹp trước khi quay video/demo, phòng khi lỡ bấm nhầm hay tạo rác trong lúc thao tác thử.
+ * Script seed dữ liệu demo thật cho VietTour (SCRUM-106 — Seed Real Demo Data) — dùng để đưa DB
+ * về trạng thái sạch, đủ dữ liệu đẹp trước khi quay video/demo, phòng khi lỡ bấm nhầm hay tạo
+ * rác trong lúc thao tác thử.
  *
- * Mặc định KHÔNG xóa gì — chỉ bổ sung những gì còn thiếu (3 tài khoản test, payment-config,
- * chatbot-config mặc định) để không ghi đè dữ liệu demo đã có sẵn.
+ * Tạo: 3 tài khoản test (customer/staff/admin), 3 danh mục, 6 tour kèm lịch khởi hành + ảnh
+ * gallery, 3 đơn đặt tour mẫu (chờ duyệt/đã duyệt/hoàn thành kèm đánh giá), 1 tour yêu thích
+ * mẫu, 1 tin nhắn liên hệ mẫu, cấu hình thanh toán + chatbot mặc định.
  *
- * Muốn xóa sạch tour/booking/review/liên hệ cũ rồi seed lại từ đầu, chạy với cờ --reset.
+ * Mặc định KHÔNG xóa gì — chỉ bổ sung những gì còn thiếu, để không ghi đè dữ liệu demo đã có sẵn.
+ *
+ * Muốn xóa sạch tour/booking/review/yêu thích/liên hệ cũ rồi seed lại từ đầu, chạy với cờ --reset.
  * Không bao giờ xóa bảng users hay chatbot_configs.apiKey (tránh mất tài khoản/API key thật).
  *
  * Cách chạy: npm run build && npm run seed:demo -- [--reset]
@@ -24,6 +28,8 @@ import { Review } from '../entities/review.entity.js';
 import { PaymentProof } from '../entities/payment-proof.entity.js';
 import { PaymentConfig } from '../entities/payment-config.entity.js';
 import { ChatbotConfig } from '../entities/chatbot-config.entity.js';
+import { Favorite } from '../entities/favorite.entity.js';
+import { ContactMessage } from '../entities/contact-message.entity.js';
 
 const isReset = process.argv.includes('--reset');
 
@@ -51,6 +57,13 @@ interface TourSeed {
   thumbnailUrl: string;
   categoryIndex: number;
 }
+
+// Ảnh gallery thêm cho mỗi tour (ngoài thumbnailUrl) — để trang chi tiết tour có nhiều hơn 1 ảnh thật.
+const GALLERY_IMAGES = [
+  'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=1200&q=80',
+  'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=1200&q=80',
+  'https://images.unsplash.com/photo-1583417319070-4a69db38a482?auto=format&fit=crop&w=1200&q=80',
+];
 
 const TOURS: TourSeed[] = [
   {
@@ -143,6 +156,8 @@ async function main() {
       PaymentProof,
       PaymentConfig,
       ChatbotConfig,
+      Favorite,
+      ContactMessage,
     ],
   });
   await dataSource.initialize();
@@ -150,9 +165,9 @@ async function main() {
 
   if (isReset) {
     await dataSource.query(
-      'TRUNCATE TABLE reviews, booking_details, payment_proofs, bookings, tour_schedules, tour_images, tours, categories RESTART IDENTITY CASCADE',
+      'TRUNCATE TABLE reviews, booking_details, payment_proofs, bookings, favorites, tour_schedules, tour_images, tours, categories, contact_messages RESTART IDENTITY CASCADE',
     );
-    console.log('Đã xóa sạch tour/booking/review cũ.');
+    console.log('Đã xóa sạch tour/booking/review/yêu thích/liên hệ cũ.');
   }
 
   // 1. Tài khoản test — luôn đảm bảo tồn tại, không bao giờ xóa bảng users.
@@ -184,6 +199,7 @@ async function main() {
     );
 
     const scheduleRepo = dataSource.getRepository(TourSchedule);
+    const tourImageRepo = dataSource.getRepository(TourImage);
     const createdTours: Tour[] = [];
     for (const t of TOURS) {
       const tour = await tourRepo.save(
@@ -199,6 +215,9 @@ async function main() {
         }),
       );
       createdTours.push(tour);
+      await tourImageRepo.save(
+        GALLERY_IMAGES.map((imageUrl) => tourImageRepo.create({ tour, imageUrl })),
+      );
       await scheduleRepo.save([
         scheduleRepo.create({
           tour,
@@ -276,6 +295,34 @@ async function main() {
     console.log('Đã tạo 3 đơn đặt tour mẫu (chờ duyệt / đã duyệt / hoàn thành + đánh giá) cho customer@test.com.');
   } else {
     console.log(`DB đã có ${existingTourCount} tour, bỏ qua seed tour/booking để không ghi đè dữ liệu hiện có (dùng --reset nếu muốn xóa sạch và seed lại).`);
+  }
+
+  // 3b. Một tour yêu thích mẫu cho customer@test.com — chỉ tạo nếu khách chưa yêu thích tour nào.
+  const favoriteRepo = dataSource.getRepository(Favorite);
+  const existingFavoriteCount = await favoriteRepo.count({ where: { user: { id: customer.id } } });
+  if (existingFavoriteCount === 0) {
+    const firstTour = await tourRepo.findOne({ where: {}, order: { createdAt: 'ASC' } });
+    if (firstTour) {
+      await favoriteRepo.save(favoriteRepo.create({ user: customer, tour: firstTour }));
+      console.log(`Đã thêm tour "${firstTour.name}" vào danh sách yêu thích của customer@test.com.`);
+    }
+  }
+
+  // 3c. Một tin nhắn liên hệ mẫu — chỉ tạo nếu bảng contact_messages đang trống.
+  const contactMessageRepo = dataSource.getRepository(ContactMessage);
+  const existingContactCount = await contactMessageRepo.count();
+  if (existingContactCount === 0) {
+    await contactMessageRepo.save(
+      contactMessageRepo.create({
+        fullName: 'Nguyễn Văn Demo',
+        email: 'demo-contact@example.com',
+        phone: '0909123456',
+        subject: 'Tư vấn tour',
+        message: 'Chào VietTour, cho mình hỏi tour Hạ Long còn chỗ cho đoàn 4 người không ạ?',
+        isRead: false,
+      }),
+    );
+    console.log('Đã tạo 1 tin nhắn liên hệ mẫu.');
   }
 
   // 4. Cấu hình thanh toán mặc định — chỉ tạo nếu chưa có, không ghi đè cấu hình thật đã nhập.
