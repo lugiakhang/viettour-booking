@@ -2,9 +2,10 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { useState, type ReactNode } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useAuth, type AuthUser } from '@/lib/auth-context';
+import { apiFetch } from '@/lib/api';
 
 const ROLE_LABELS: Record<AuthUser['role'], string> = {
   customer: 'Khách hàng',
@@ -83,6 +84,26 @@ const ADMIN_NAV = [
       </svg>
     ),
   },
+  {
+    label: 'Cấu hình thanh toán',
+    href: '/admin/payment-config',
+    roles: ['admin'] as AuthUser['role'][],
+    icon: (
+      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Zm0 3v2h16V9H4Zm2 5h4v2H6v-2Z" />
+      </svg>
+    ),
+  },
+  {
+    label: 'Tin nhắn liên hệ',
+    href: '/admin/contacts',
+    roles: ['admin'] as AuthUser['role'][],
+    icon: (
+      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm0 2v.01L12 12l8-5.99V6H4Zm16 2.24-7.4 5.55a1 1 0 0 1-1.2 0L4 8.24V18h16V8.24Z" />
+      </svg>
+    ),
+  },
 ];
 
 function getPageTitle(pathname: string) {
@@ -92,15 +113,26 @@ function getPageTitle(pathname: string) {
   if (pathname.startsWith('/admin/categories')) return 'Quản lý danh mục';
   if (pathname.startsWith('/admin/reports')) return 'Báo cáo thống kê';
   if (pathname.startsWith('/admin/chatbot')) return 'Cấu hình chatbot';
+  if (pathname.startsWith('/admin/payment-config')) return 'Cấu hình thanh toán';
+  if (pathname.startsWith('/admin/contacts')) return 'Tin nhắn liên hệ';
   return 'Tổng quan';
 }
 
 export function AdminShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [pendingCount, setPendingCount] = useState(0);
   const { user } = useAuth();
   const visibleNav = ADMIN_NAV.filter((item) => !user || item.roles.includes(user.role));
   const roleLabel = user ? ROLE_LABELS[user.role] : '';
+
+  useEffect(() => {
+    if (!user) return;
+    apiFetch<unknown[]>('/bookings?status=pending')
+      .then((res) => setPendingCount(res.length))
+      .catch(() => setPendingCount(0));
+  }, [user, pathname]);
 
   return (
     <div className="flex min-h-screen bg-[#F1F5F9] text-[#333333]">
@@ -203,15 +235,19 @@ export function AdminShell({ children }: { children: ReactNode }) {
             <button
               type="button"
               aria-label="Thông báo"
+              onClick={() => router.push('/admin/bookings?status=pending')}
               className="relative rounded-full p-2 text-[#555555] hover:bg-slate-100"
+              title={`${pendingCount} đơn đang chờ duyệt`}
             >
               <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
                 <path d="M13.73 21a2 2 0 0 1-3.46 0" />
               </svg>
-              <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#D6372F] text-[10px] font-bold text-white">
-                3
-              </span>
+              {pendingCount > 0 && (
+                <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#D6372F] text-[10px] font-bold text-white">
+                  {pendingCount > 9 ? '9+' : pendingCount}
+                </span>
+              )}
             </button>
 
             <div className="flex items-center gap-2.5 border-l border-slate-200 pl-4">

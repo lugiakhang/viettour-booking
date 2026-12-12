@@ -1,18 +1,56 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useRef, useState } from 'react';
 import { useAuth } from '@/lib/auth-context';
+import { getAuthToken } from '@/lib/api';
+
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
 
 interface ProfileSidebarProps {
-  activeTab: 'account' | 'bookings';
+  activeTab: 'account' | 'bookings' | 'favorites';
 }
 
 const DEFAULT_AVATAR =
   'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80';
 
 export function ProfileSidebar({ activeTab }: ProfileSidebarProps) {
-  const { user } = useAuth();
+  const { user, refreshMe, logout } = useAuth();
+  const router = useRouter();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isUploading, setIsUploading] = useState(false);
+
+  const handleLogout = () => {
+    logout();
+    router.push('/');
+  };
+
+  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setIsUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const token = getAuthToken();
+      const res = await fetch(`${API_BASE_URL}/users/me/avatar`, {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        body: formData,
+      });
+      if (!res.ok) {
+        throw new Error('Upload thất bại');
+      }
+      await refreshMe();
+    } catch {
+      alert('Đổi ảnh đại diện thất bại, vui lòng thử lại.');
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
   const menuItems = [
     {
       key: 'account',
@@ -37,7 +75,7 @@ export function ProfileSidebar({ activeTab }: ProfileSidebarProps) {
     {
       key: 'favorites',
       label: 'Tour yêu thích',
-      href: '/tours',
+      href: '/profile/favorites',
       icon: (
         <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
           <path d="M12 21.35 10.55 20.03C5.4 15.36 2 12.28 2 8.5A5.49 5.49 0 0 1 7.5 3c1.74 0 3.41.81 4.5 2.09A5.99 5.99 0 0 1 16.5 3 5.49 5.49 0 0 1 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35Z" />
@@ -60,8 +98,15 @@ export function ProfileSidebar({ activeTab }: ProfileSidebarProps) {
     <aside className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
       <div className="flex flex-col items-center px-5 pt-6 pb-5 text-center">
         <div className="relative">
-          <Image
-            src={user?.avatarUrl || DEFAULT_AVATAR}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={
+              user?.avatarUrl
+                ? user.avatarUrl.startsWith('http')
+                  ? user.avatarUrl
+                  : `${API_BASE_URL}${user.avatarUrl}`
+                : DEFAULT_AVATAR
+            }
             alt={user?.fullName ?? 'Ảnh đại diện'}
             width={88}
             height={88}
@@ -79,15 +124,24 @@ export function ProfileSidebar({ activeTab }: ProfileSidebarProps) {
         </h2>
         <p className="text-xs text-[#777777]">{user?.email ?? ''}</p>
 
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={handleAvatarChange}
+        />
         <button
           type="button"
-          className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#EAF4FF] px-4 py-1.5 text-xs font-semibold text-[#1A73C7] transition hover:bg-[#dbeafe]"
+          disabled={isUploading}
+          onClick={() => fileInputRef.current?.click()}
+          className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#EAF4FF] px-4 py-1.5 text-xs font-semibold text-[#1A73C7] transition hover:bg-[#dbeafe] disabled:opacity-50"
         >
           <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
             <path d="M3 3v5h5" />
           </svg>
-          <span>Đổi ảnh</span>
+          <span>{isUploading ? 'Đang tải lên...' : 'Đổi ảnh'}</span>
         </button>
       </div>
 
@@ -115,9 +169,10 @@ export function ProfileSidebar({ activeTab }: ProfileSidebarProps) {
           );
         })}
 
-        <Link
-          href="/dang-nhap"
-          className="flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-[#15355E] transition hover:bg-[#FDEAEA] hover:text-[#D6372F]"
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-[#15355E] transition hover:bg-[#FDEAEA] hover:text-[#D6372F]"
         >
           <svg className="h-4 w-4 text-[#1A73C7]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
@@ -125,7 +180,7 @@ export function ProfileSidebar({ activeTab }: ProfileSidebarProps) {
             <line x1="21" y1="12" x2="9" y2="12" />
           </svg>
           <span>Đăng xuất</span>
-        </Link>
+        </button>
       </nav>
     </aside>
   );

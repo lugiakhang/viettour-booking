@@ -115,6 +115,7 @@ export function UpcomingSchedules() {
                         alt={item.tourName}
                         width={56}
                         height={40}
+                        unoptimized
                         className="h-10 w-14 rounded-md object-cover"
                       />
                       <span className="font-semibold text-[#15355E]">

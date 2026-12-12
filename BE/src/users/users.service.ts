@@ -51,6 +51,16 @@ export class UsersService {
     return this.sanitizeUser(saved);
   }
 
+  async updateAvatar(userId: string, avatarUrl: string) {
+    const user = await this.userRepository.findOne({ where: { id: userId } });
+    if (!user) {
+      throw new NotFoundException('Người dùng không tồn tại');
+    }
+    user.avatarUrl = avatarUrl;
+    const saved = await this.userRepository.save(user);
+    return this.sanitizeUser(saved);
+  }
+
   async adminUpdate(id: string, dto: AdminUpdateUserDto) {
     const user = await this.userRepository.findOne({ where: { id } });
     if (!user) {

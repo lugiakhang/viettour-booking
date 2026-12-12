@@ -15,7 +15,7 @@ export function PaymentOrderSummary({ booking }: PaymentOrderSummaryProps) {
 
       <div className="mt-4 flex gap-3">
         <div className="relative h-20 w-28 shrink-0 overflow-hidden rounded-xl bg-slate-100">
-          <Image src={booking.thumbnailUrl} alt={booking.tourName} fill sizes="112px" className="object-cover" />
+          <Image src={booking.thumbnailUrl} alt={booking.tourName} fill unoptimized sizes="112px" className="object-cover" />
         </div>
         <div>
           <h3 className="text-sm font-bold text-[#15355E]">{booking.tourName}</h3>

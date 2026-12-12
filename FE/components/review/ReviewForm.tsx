@@ -3,14 +3,20 @@
 import Image from 'next/image';
 import { useRef, useState, type FormEvent } from 'react';
 import type { BookingSummary } from '@/types/booking';
-import { apiFetch, ApiError } from '@/lib/api';
+import { apiFetch, ApiError, getAuthToken } from '@/lib/api';
 import { StarFilledIcon, StarOutlineIcon, UploadIcon, CheckCircleIcon } from '../auth/icons';
 
 const RATING_LABELS = ['Rất tệ', 'Tệ', 'Bình thường', 'Hài lòng', 'Tuyệt vời'];
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
 
 interface ReviewFormProps {
   booking: BookingSummary;
   bookingId: string;
+}
+
+interface PendingPhoto {
+  file: File;
+  previewUrl: string;
 }
 
 export function ReviewForm({ booking, bookingId }: ReviewFormProps) {
@@ -18,17 +24,31 @@ export function ReviewForm({ booking, bookingId }: ReviewFormProps) {
   const [rating, setRating] = useState(5);
   const [hoverRating, setHoverRating] = useState(0);
   const [comment, setComment] = useState('');
-  const [photos, setPhotos] = useState<string[]>([]);
+  const [photos, setPhotos] = useState<PendingPhoto[]>([]);
   const [error, setError] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const handleAddPhotos = (files: FileList | null) => {
     if (!files) return;
-    const urls = Array.from(files)
+    const added = Array.from(files)
       .slice(0, 4 - photos.length)
-      .map((file) => URL.createObjectURL(file));
-    setPhotos((prev) => [...prev, ...urls]);
+      .map((file) => ({ file, previewUrl: URL.createObjectURL(file) }));
+    setPhotos((prev) => [...prev, ...added]);
+  };
+
+  const uploadPhoto = async (file: File): Promise<string> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    const token = getAuthToken();
+    const res = await fetch(`${API_BASE_URL}/reviews/upload-image`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      body: formData,
+    });
+    if (!res.ok) throw new Error('Tải ảnh lên thất bại');
+    const data: { url: string } = await res.json();
+    return data.url;
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -40,9 +60,10 @@ export function ReviewForm({ booking, bookingId }: ReviewFormProps) {
     }
     setLoading(true);
     try {
+      const images = photos.length > 0 ? await Promise.all(photos.map((p) => uploadPhoto(p.file))) : [];
       await apiFetch('/reviews', {
         method: 'POST',
-        body: { bookingId, rating, comment },
+        body: { bookingId, rating, comment, images },
       });
       setSubmitted(true);
     } catch (err) {
@@ -73,7 +94,7 @@ export function ReviewForm({ booking, bookingId }: ReviewFormProps) {
     <form onSubmit={handleSubmit} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
       <div className="flex gap-3 border-b border-slate-100 pb-5">
         <div className="relative h-16 w-24 shrink-0 overflow-hidden rounded-xl bg-slate-100">
-          <Image src={booking.thumbnailUrl} alt={booking.tourName} fill sizes="96px" className="object-cover" />
+          <Image src={booking.thumbnailUrl} alt={booking.tourName} fill unoptimized sizes="96px" className="object-cover" />
         </div>
         <div>
           <h2 className="text-base font-bold text-[#15355E]">{booking.tourName}</h2>
@@ -134,7 +155,7 @@ export function ReviewForm({ booking, bookingId }: ReviewFormProps) {
         <div className="mt-2 flex flex-wrap gap-3">
           {photos.map((photo, idx) => (
             <div key={idx} className="relative h-20 w-20 overflow-hidden rounded-lg border border-slate-200">
-              <Image src={photo} alt={`Ảnh đánh giá ${idx + 1}`} fill unoptimized className="object-cover" />
+              <Image src={photo.previewUrl} alt={`Ảnh đánh giá ${idx + 1}`} fill unoptimized className="object-cover" />
             </div>
           ))}
           {photos.length < 4 && (

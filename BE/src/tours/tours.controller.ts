@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -8,8 +9,15 @@ import {
   Patch,
   Post,
   Query,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { diskStorage } from 'multer';
+import { extname, join } from 'node:path';
+import { mkdirSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { ToursService } from './tours.service.js';
 import { QueryTourDto } from './dto/query-tour.dto.js';
 import { CreateTourDto } from './dto/create-tour.dto.js';
@@ -21,6 +29,8 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../auth/guards/roles.guard.js';
 import { Roles } from '../auth/decorators/roles.decorator.js';
 import { UserRole } from '../entities/user.entity.js';
+
+const tourImageUploadDir = join(process.cwd(), 'uploads', 'tours');
 
 @Controller('tours')
 export class ToursController {
@@ -67,6 +77,38 @@ export class ToursController {
   @Post(':id/images')
   addImage(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CreateTourImageDto) {
     return this.toursService.addImage(id, dto);
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @Post('upload-image')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: diskStorage({
+        destination: (_req, _file, cb) => {
+          mkdirSync(tourImageUploadDir, { recursive: true });
+          cb(null, tourImageUploadDir);
+        },
+        filename: (_req, file, cb) => {
+          const ext = extname(file.originalname) || '.jpg';
+          cb(null, `tour-${Date.now()}-${randomBytes(4).toString('hex')}${ext}`);
+        },
+      }),
+      limits: { fileSize: 5 * 1024 * 1024 },
+      fileFilter: (_req, file, cb) => {
+        if (!file.mimetype.startsWith('image/')) {
+          cb(new BadRequestException('Chỉ chấp nhận file ảnh'), false);
+          return;
+        }
+        cb(null, true);
+      },
+    }),
+  )
+  uploadImage(@UploadedFile() file: Express.Multer.File) {
+    if (!file) {
+      throw new BadRequestException('Vui lòng chọn file ảnh');
+    }
+    return { url: `/uploads/tours/${file.filename}` };
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)

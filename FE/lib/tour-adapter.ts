@@ -36,6 +36,7 @@ export interface ApiTourDetail extends ApiTourSummary {
     id: string;
     rating: number;
     comment: string | null;
+    images?: string[] | null;
     createdAt: string;
     user?: { id: string; fullName: string } | null;
   }[];
@@ -44,6 +45,7 @@ export interface ApiTourDetail extends ApiTourSummary {
 export const FALLBACK_THUMBNAIL =
   'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=800&q=80';
 const FALLBACK_AVATAR = 'https://i.pravatar.cc/100?u=viettour-fallback';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
 
 const toCategory = (c: { id: string; name: string; region: Region }): Category => ({
   id: c.id,
@@ -112,15 +114,18 @@ export function mapApiTourToTourDetail(api: ApiTourDetail): TourDetail {
     priceOverride: s.priceOverride !== null ? Number(s.priceOverride) : undefined,
   }));
 
-  const detailReviews: TourDetailReview[] = reviews.map((r) => ({
-    id: r.id,
-    name: r.user?.fullName ?? 'Khách hàng',
-    location: '',
-    rating: r.rating,
-    comment: r.comment ?? '',
-    avatarUrl: FALLBACK_AVATAR,
-    photoUrl: '',
-  }));
+  const detailReviews: TourDetailReview[] = reviews.map((r) => {
+    const firstImage = (r.images ?? [])[0];
+    return {
+      id: r.id,
+      name: r.user?.fullName ?? 'Khách hàng',
+      location: '',
+      rating: r.rating,
+      comment: r.comment ?? '',
+      avatarUrl: FALLBACK_AVATAR,
+      photoUrl: firstImage ? `${API_BASE_URL}${firstImage}` : '',
+    };
+  });
 
   const gallery = (api.images ?? []).map((img) => img.imageUrl);
   if (gallery.length === 0) gallery.push(api.thumbnailUrl || FALLBACK_THUMBNAIL);

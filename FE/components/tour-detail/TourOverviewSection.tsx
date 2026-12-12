@@ -45,6 +45,7 @@ export function TourOverviewSection({ tour }: TourOverviewSectionProps) {
             src={tour.gallery[1] ?? tour.thumbnailUrl}
             alt={tour.name}
             fill
+            unoptimized
             sizes="(max-width: 768px) 100vw, 35vw"
             className="object-cover"
           />

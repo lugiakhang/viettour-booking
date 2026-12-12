@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { apiFetch, ApiError } from '@/lib/api';
 import { AdminBookingsFilterBar } from '@/components/admin-bookings/AdminBookingsFilterBar';
 import {
@@ -25,11 +26,12 @@ interface BookingApiResponse {
 const formatDate = (iso: string) => new Date(iso).toLocaleDateString('vi-VN');
 
 export default function AdminBookingsPage() {
+  const searchParams = useSearchParams();
   const [bookings, setBookings] = useState<AdminBookingItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useState(searchParams.get('status') ?? '');
   const [viewing, setViewing] = useState<AdminBookingItem | null>(null);
 
   const loadBookings = async () => {

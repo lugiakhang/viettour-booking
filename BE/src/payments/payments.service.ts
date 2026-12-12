@@ -6,10 +6,10 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
-import * as QRCode from 'qrcode';
 import { Booking, BookingStatus } from '../entities/booking.entity.js';
 import { PaymentProof, ReviewStatus } from '../entities/payment-proof.entity.js';
 import { User, UserRole } from '../entities/user.entity.js';
+import { PaymentConfigService } from '../payment-config/payment-config.service.js';
 import { ReviewPaymentProofDto } from './dto/review-payment-proof.dto.js';
 
 @Injectable()
@@ -20,6 +20,7 @@ export class PaymentsService {
     private readonly bookingRepository: Repository<Booking>,
     @InjectRepository(PaymentProof)
     private readonly paymentProofRepository: Repository<PaymentProof>,
+    private readonly paymentConfigService: PaymentConfigService,
   ) {}
 
   async generatePaymentQr(bookingId: string, user: { id: string; role: UserRole }) {
@@ -34,30 +35,22 @@ export class PaymentsService {
       throw new ForbiddenException('Bạn không có quyền xem thông tin thanh toán của đơn này');
     }
 
-    const bankId = process.env.VIETQR_BANK_ID ?? 'MB';
-    const accountNo = process.env.VIETQR_ACCOUNT_NO ?? '0123456789';
-    const accountName = process.env.VIETQR_ACCOUNT_NAME ?? 'VIETTOUR TRAVEL';
+    const config = await this.paymentConfigService.getConfigEntity();
     const amount = Number(booking.totalPrice);
     const content = booking.bookingCode;
 
-    const qrPayload = JSON.stringify({
-      standard: 'VietQR',
-      bankId,
-      accountNo,
-      accountName,
-      amount,
-      content,
-    });
-    const qrDataUrl = await QRCode.toDataURL(qrPayload, { width: 300, margin: 2 });
+    const qrDataUrl =
+      `https://img.vietqr.io/image/${config.bankBin}-${config.accountNo}-qr_only.png` +
+      `?amount=${amount}&addInfo=${encodeURIComponent(content)}&accountName=${encodeURIComponent(config.accountName)}`;
 
     return {
       bookingId: booking.id,
       bookingCode: booking.bookingCode,
       qrDataUrl,
       bankInfo: {
-        bankId,
-        accountNo,
-        accountName,
+        bankId: config.bankName,
+        accountNo: config.accountNo,
+        accountName: config.accountName,
         amount,
         content,
       },

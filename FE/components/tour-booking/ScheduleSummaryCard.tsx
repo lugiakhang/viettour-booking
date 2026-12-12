@@ -32,6 +32,7 @@ export function ScheduleSummaryCard({
             src={thumbnailUrl}
             alt={tourName}
             fill
+            unoptimized
             sizes="140px"
             className="object-cover"
           />

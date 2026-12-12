@@ -2,13 +2,16 @@
 
 import Image from 'next/image';
 import { useEffect, useState, type FormEvent } from 'react';
-import { apiFetch, ApiError } from '@/lib/api';
+import { apiFetch, ApiError, getAuthToken } from '@/lib/api';
 import type { AdminTourItem } from './AdminToursTable';
+
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
 
 interface TourFormModalProps {
   initialTour: AdminTourItem | null;
   onClose: () => void;
   onSave: () => void;
+  readOnly?: boolean;
 }
 
 interface CategoryOption {
@@ -31,8 +34,9 @@ const SAMPLE_IMAGES = [
   'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=400&q=80',
 ];
 
-export function TourFormModal({ initialTour, onClose, onSave }: TourFormModalProps) {
+export function TourFormModal({ initialTour, onClose, onSave, readOnly = false }: TourFormModalProps) {
   const [categories, setCategories] = useState<CategoryOption[]>([]);
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [name, setName] = useState(initialTour?.name ?? '');
   const [description, setDescription] = useState(initialTour?.description ?? '');
   const [subtitle, setSubtitle] = useState(initialTour?.subtitle ?? '');
@@ -56,6 +60,31 @@ export function TourFormModal({ initialTour, onClose, onSave }: TourFormModalPro
       .catch(() => setError('Không tải được danh sách danh mục'));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const handleUploadImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setIsUploadingImage(true);
+    setError(null);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const token = getAuthToken();
+      const res = await fetch(`${API_BASE_URL}/tours/upload-image`, {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        body: formData,
+      });
+      if (!res.ok) throw new Error('Upload thất bại');
+      const data: { url: string } = await res.json();
+      setThumbnailUrl(`${API_BASE_URL}${data.url}`);
+    } catch {
+      setError('Tải ảnh lên thất bại, vui lòng thử lại.');
+    } finally {
+      setIsUploadingImage(false);
+    }
+  };
 
   const handleAddSchedule = () => {
     setSchedules((prev) => [
@@ -166,6 +195,7 @@ export function TourFormModal({ initialTour, onClose, onSave }: TourFormModalPro
             </div>
           )}
 
+          <fieldset disabled={readOnly} className="space-y-4">
           <div>
             <label className="block font-bold text-[#15355E]">
               Tên tour <span className="text-[#D6372F]">*</span>
@@ -218,19 +248,29 @@ export function TourFormModal({ initialTour, onClose, onSave }: TourFormModalPro
           <div>
             <label className="block font-bold text-[#15355E]">Ảnh đại diện tour</label>
             <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="relative h-20 overflow-hidden rounded-lg border-2 border-[#1A73C7]">
+                <Image src={thumbnailUrl} alt="Ảnh tour hiện tại" fill sizes="140px" className="object-cover" unoptimized />
+              </div>
               {SAMPLE_IMAGES.map((img) => (
                 <button
                   type="button"
                   key={img}
+                  disabled={readOnly}
                   onClick={() => setThumbnailUrl(img)}
-                  className={`relative h-20 overflow-hidden rounded-lg border-2 ${
+                  className={`relative h-20 overflow-hidden rounded-lg border-2 disabled:cursor-not-allowed disabled:opacity-60 ${
                     thumbnailUrl === img ? 'border-[#1A73C7]' : 'border-slate-200'
                   }`}
                 >
-                  <Image src={img} alt="Ảnh tour" fill sizes="140px" className="object-cover" />
+                  <Image src={img} alt="Ảnh mẫu" fill sizes="140px" className="object-cover" />
                 </button>
               ))}
             </div>
+            {!readOnly && (
+              <label className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-dashed border-slate-300 px-3 py-2 text-xs font-semibold text-[#1A73C7] hover:bg-[#EAF4FF]">
+                <input type="file" accept="image/*" className="hidden" onChange={handleUploadImage} disabled={isUploadingImage} />
+                <span>{isUploadingImage ? 'Đang tải ảnh lên...' : '📤 Tải ảnh từ máy tính'}</span>
+              </label>
+            )}
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -332,15 +372,18 @@ export function TourFormModal({ initialTour, onClose, onSave }: TourFormModalPro
                   </button>
                 </div>
               ))}
-              <button
-                type="button"
-                onClick={handleAddSchedule}
-                className="mt-2 w-full rounded-lg py-1.5 text-xs font-bold text-[#1A73C7] hover:bg-[#EAF4FF]"
-              >
-                + Thêm lịch khởi hành
-              </button>
+              {!readOnly && (
+                <button
+                  type="button"
+                  onClick={handleAddSchedule}
+                  className="mt-2 w-full rounded-lg py-1.5 text-xs font-bold text-[#1A73C7] hover:bg-[#EAF4FF]"
+                >
+                  + Thêm lịch khởi hành
+                </button>
+              )}
             </div>
           </div>
+          </fieldset>
 
           <div className="flex items-center justify-end gap-3 border-t border-slate-100 pt-4">
             <button
@@ -348,15 +391,17 @@ export function TourFormModal({ initialTour, onClose, onSave }: TourFormModalPro
               onClick={onClose}
               className="rounded-xl border border-slate-200 bg-slate-100 px-4 py-2 text-xs font-semibold text-[#555555] hover:bg-slate-200"
             >
-              ✕ Hủy bỏ
+              {readOnly ? 'Đóng' : '✕ Hủy bỏ'}
             </button>
-            <button
-              type="submit"
-              disabled={isSaving}
-              className="rounded-xl bg-[#F97316] px-5 py-2 text-xs font-bold text-white shadow hover:bg-[#ea660c] disabled:opacity-60"
-            >
-              {isSaving ? 'Đang lưu...' : 'Lưu tour'}
-            </button>
+            {!readOnly && (
+              <button
+                type="submit"
+                disabled={isSaving}
+                className="rounded-xl bg-[#F97316] px-5 py-2 text-xs font-bold text-white shadow hover:bg-[#ea660c] disabled:opacity-60"
+              >
+                {isSaving ? 'Đang lưu...' : 'Lưu tour'}
+              </button>
+            )}
           </div>
         </form>
       </div>

@@ -1,39 +1,57 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 type RangeKey = '7d' | '30d' | '90d';
 
-const SERIES_BY_RANGE: Record<
-  RangeKey,
-  { labels: string[]; values: number[]; highlightIdx: number }
-> = {
-  '7d': {
-    labels: ['07/11', '08/11', '09/11', '10/11', '11/11', '12/11', '13/11'],
-    values: [280, 310, 295, 340, 390, 365, 440],
-    highlightIdx: 4,
-  },
-  '30d': {
-    labels: ['14/10', '17/10', '20/10', '23/10', '26/10', '29/10', '01/11', '04/11', '07/11', '10/11', '13/11'],
-    values: [130, 205, 325, 255, 325, 370, 265, 285, 420, 335, 445],
-    highlightIdx: 8,
-  },
-  '90d': {
-    labels: ['Th8', 'T8-C', 'Th9', 'T9-C', 'Th10', 'T10-C', 'Th11'],
-    values: [210, 260, 315, 290, 385, 410, 485],
-    highlightIdx: 5,
-  },
+export interface RevenueByDayPoint {
+  day: string; // 'YYYY-MM-DD'
+  revenue: number;
+}
+
+interface RevenueChartSectionProps {
+  data: RevenueByDayPoint[];
+}
+
+const RANGE_DAYS: Record<RangeKey, number> = { '7d': 7, '30d': 30, '90d': 90 };
+
+const formatShortDate = (iso: string) => {
+  const d = new Date(iso);
+  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
 };
 
-export function RevenueChartSection() {
+const formatMoney = (val: number) => `${val.toLocaleString('vi-VN')}đ`;
+
+export function RevenueChartSection({ data }: RevenueChartSectionProps) {
   const [range, setRange] = useState<RangeKey>('30d');
-  const current = SERIES_BY_RANGE[range];
+
+  const current = useMemo(() => {
+    const days = RANGE_DAYS[range];
+    const sliced = data.slice(-days);
+    const labels = sliced.map((p) => formatShortDate(p.day));
+    const values = sliced.map((p) => p.revenue);
+    const highlightIdx = values.length
+      ? values.indexOf(Math.max(...values))
+      : -1;
+    return { labels, values, highlightIdx };
+  }, [data, range]);
 
   const width = 640;
   const height = 220;
   const padX = 36;
   const padY = 20;
-  const maxVal = 500;
+  const maxVal = Math.max(1, ...current.values) * 1.15;
+
+  if (current.values.length === 0) {
+    return (
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+        <h2 className="text-base font-bold text-[#15355E]">Doanh thu theo ngày</h2>
+        <p className="mt-6 text-center text-xs text-[#777777]">
+          Chưa có dữ liệu doanh thu trong khoảng thời gian này.
+        </p>
+      </div>
+    );
+  }
 
   const points = current.values.map((val, idx) => {
     const x =
@@ -47,7 +65,8 @@ export function RevenueChartSection() {
     .map((p) => `${p.x},${p.y}`)
     .join(' L ')} L ${points[points.length - 1].x},${height - padY} Z`;
 
-  const highlight = points[current.highlightIdx];
+  const highlight = current.highlightIdx >= 0 ? points[current.highlightIdx] : undefined;
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round((maxVal * f) / 1000) * 1000);
 
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
@@ -94,7 +113,7 @@ export function RevenueChartSection() {
             </linearGradient>
           </defs>
 
-          {[0, 100, 200, 300, 400, 500].map((tick) => {
+          {ticks.map((tick) => {
             const y = height - padY - (tick / maxVal) * (height - padY * 2);
             return (
               <g key={tick}>
@@ -112,7 +131,7 @@ export function RevenueChartSection() {
                   textAnchor="end"
                   className="fill-[#777777] text-[10px]"
                 >
-                  {tick === 0 ? '0' : `${tick}M`}
+                  {tick === 0 ? '0' : `${Math.round(tick / 1000)}k`}
                 </text>
               </g>
             );
@@ -127,7 +146,7 @@ export function RevenueChartSection() {
           />
 
           {points.map((pt, idx) => (
-            <g key={pt.label}>
+            <g key={`${pt.label}-${idx}`}>
               <circle
                 cx={pt.x}
                 cy={pt.y}
@@ -136,27 +155,24 @@ export function RevenueChartSection() {
                 stroke="#ffffff"
                 strokeWidth="1.5"
               />
-              <text
-                x={pt.x}
-                y={height + 10}
-                textAnchor="middle"
-                className="fill-[#777777] text-[10px]"
-              >
-                {pt.label}
-              </text>
+              {points.length <= 15 && (
+                <text
+                  x={pt.x}
+                  y={height + 10}
+                  textAnchor="middle"
+                  className="fill-[#777777] text-[10px]"
+                >
+                  {pt.label}
+                </text>
+              )}
             </g>
           ))}
 
           {highlight && (
             <g transform={`translate(${Math.min(highlight.x - 55, width - 135)}, ${Math.max(4, highlight.y - 44)})`}>
-              <rect
-                width="112"
-                height="34"
-                rx="6"
-                fill="#15355E"
-              />
+              <rect width="112" height="34" rx="6" fill="#15355E" />
               <text x="56" y="14" textAnchor="middle" className="fill-white text-[10px] font-bold">
-                {highlight.val},000,000đ
+                {formatMoney(highlight.val)}
               </text>
               <text x="56" y="27" textAnchor="middle" className="fill-slate-300 text-[9px]">
                 Ngày {highlight.label}

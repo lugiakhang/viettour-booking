@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { apiFetch, ApiError } from '@/lib/api';
+import { useAuth } from '@/lib/auth-context';
 import { TourFiltersToolbar } from '@/components/admin-tours/TourFiltersToolbar';
 import {
   AdminToursTable,
@@ -31,6 +32,8 @@ interface TourApiResponse {
 }
 
 export default function AdminToursPage() {
+  const { user } = useAuth();
+  const canManage = user?.role === 'admin';
   const [tours, setTours] = useState<AdminTourItem[]>([]);
   const [categories, setCategories] = useState<CategoryApiResponse[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -149,6 +152,7 @@ export default function AdminToursPage() {
           setEditingTour(null);
           setModalOpen(true);
         }}
+        canManage={canManage}
       />
 
       {isLoading ? (
@@ -161,12 +165,14 @@ export default function AdminToursPage() {
           onEdit={handleEdit}
           onDelete={handleDelete}
           onToggleStatus={handleToggleStatus}
+          canManage={canManage}
         />
       )}
 
       {modalOpen && (
         <TourFormModal
           initialTour={editingTour}
+          readOnly={!canManage}
           onClose={() => {
             setModalOpen(false);
             setEditingTour(null);
