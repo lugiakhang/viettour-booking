@@ -126,7 +126,7 @@ export function ChatWidget() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Nhập câu hỏi của bạn..."
-              className="flex-1 rounded-full border border-slate-200 px-3.5 py-2 text-xs outline-none focus:border-[#1A73C7]"
+              className="flex-1 rounded-full border border-slate-200 px-3.5 py-2 text-xs text-[#333333] outline-none focus:border-[#1A73C7]"
             />
             <button
               type="submit"

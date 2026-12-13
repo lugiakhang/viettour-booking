@@ -50,7 +50,10 @@ export class ChatbotService {
     if (!apiKey) {
       throw new ServiceUnavailableException('Chưa cấu hình OPENROUTER_API_KEY');
     }
-    const model = process.env.OPENROUTER_MODEL ?? 'google/gemini-2.0-flash-exp:free';
+    // 'openrouter/free' tự chọn 1 model miễn phí đang khả dụng — model cụ thể hay bị OpenRouter
+    // gỡ bỏ/đổi theo thời gian (vd google/gemini-2.0-flash-exp:free đã ngừng phục vụ), dùng
+    // router này để không phải sửa code mỗi khi danh sách model free thay đổi.
+    const model = process.env.OPENROUTER_MODEL ?? 'openrouter/free';
     const messages = [
       { role: 'system', content: config.systemPrompt },
       ...(dto.history ?? []).slice(-10),
