@@ -39,8 +39,12 @@ export function TourBookingClient({ tour }: TourBookingClientProps) {
   const router = useRouter();
   const { user, isLoading: isAuthLoading } = useAuth();
   const searchParams = useSearchParams();
-  const initialScheduleId =
-    searchParams.get('scheduleId') ?? tour.schedules[0]?.id ?? '';
+  // Lịch đã qua không đặt được: chỉ cho chọn các lịch từ hôm nay trở đi.
+  const bookableSchedules = tour.schedules.filter((s) => !s.isPast);
+  const requestedScheduleId = searchParams.get('scheduleId');
+  const initialScheduleId = bookableSchedules.some((s) => s.id === requestedScheduleId)
+    ? (requestedScheduleId as string)
+    : (bookableSchedules[0]?.id ?? '');
   const initialAdults = Math.max(1, Number(searchParams.get('adults') ?? 2));
   const initialChildren = Math.max(0, Number(searchParams.get('children') ?? 0));
 
@@ -69,7 +73,7 @@ export function TourBookingClient({ tour }: TourBookingClientProps) {
   }, [isAuthLoading, user, router, tour.id]);
 
   const activeSchedule =
-    tour.schedules.find((s) => s.id === selectedScheduleId) ?? tour.schedules[0];
+    bookableSchedules.find((s) => s.id === selectedScheduleId) ?? bookableSchedules[0];
 
   const handleUpdateCount = (type: 'adult' | 'child' | 'infant', next: number) => {
     const nextAdults = type === 'adult' ? next : adults;
@@ -157,6 +161,29 @@ export function TourBookingClient({ tour }: TourBookingClientProps) {
     }
   };
 
+  if (tour.status === 'inactive' || bookableSchedules.length === 0) {
+    return (
+      <div className="mx-auto w-full max-w-[720px] px-4 py-16 text-center">
+        <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+          <h2 className="text-lg font-bold text-[#15355E]">
+            {tour.status === 'inactive' ? 'Tour tạm ngừng bán' : 'Chưa có lịch khởi hành'}
+          </h2>
+          <p className="mt-2 text-sm text-[#555555]">
+            {tour.status === 'inactive'
+              ? 'Tour này hiện chưa nhận đặt chỗ. Vui lòng chọn tour khác hoặc liên hệ hotline 1900 1234.'
+              : 'Tour này chưa có lịch khởi hành sắp tới để đặt. Vui lòng quay lại sau hoặc liên hệ hotline 1900 1234.'}
+          </p>
+          <Link
+            href="/tours"
+            className="mt-5 inline-block rounded-xl bg-[#F97316] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#ea660c]"
+          >
+            Xem các tour khác
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <>
       <BookingStepper currentStep={step} />
@@ -171,7 +198,7 @@ export function TourBookingClient({ tour }: TourBookingClientProps) {
               <ScheduleSummaryCard
                 tourName={tour.name}
                 thumbnailUrl={tour.thumbnailUrl}
-                schedules={tour.schedules}
+                schedules={bookableSchedules}
                 selectedScheduleId={selectedScheduleId}
                 onScheduleChange={setSelectedScheduleId}
               />

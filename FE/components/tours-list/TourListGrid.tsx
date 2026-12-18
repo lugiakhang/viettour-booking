@@ -1,9 +1,9 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
+import { TourImage } from '@/components/tour-detail/TourImage';
 import { useFavorites } from '@/lib/favorites-context';
 import type { TourDetail } from '@/types/tour';
 
@@ -78,14 +78,13 @@ export function TourListGrid({
             return (
               <article
                 key={tour.id}
-                className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md"
+                className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md"
               >
                 <div className="relative h-44 overflow-hidden">
-                  <Image
+                  <TourImage
                     src={tour.thumbnailUrl}
                     alt={tour.name}
                     fill
-                    unoptimized
                     sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw"
                     className="object-cover"
                   />
@@ -105,7 +104,7 @@ export function TourListGrid({
                 </div>
 
                 <div className="flex flex-1 flex-col p-4">
-                  <h3 className="line-clamp-2 text-base font-bold text-[#15355E]">
+                  <h3 className="line-clamp-2 text-base font-bold text-[#15355E] [overflow-wrap:anywhere]">
                     {tour.name}
                     <span className="block text-sm font-semibold">
                       {tour.subtitle}

@@ -30,7 +30,15 @@ async function TourDetailContent({ params }: TourDetailPageProps) {
   const tour = mapApiTourToTourDetail(apiTour);
 
   return (
-    <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-8 lg:px-12">
+    <main className="mx-auto w-full min-w-0 max-w-[1440px] flex-1 px-4 py-6 sm:px-8 lg:px-12">
+      {tour.status === 'inactive' && (
+        <div
+          role="status"
+          className="mb-4 rounded-xl border border-[#F6A609]/40 bg-[#FFF7E6] px-4 py-3 text-sm font-semibold text-[#9A6700]"
+        >
+          Tour tạm ngừng bán — hiện chưa nhận đặt chỗ. Vui lòng liên hệ hotline 1900 1234 hoặc xem các tour khác.
+        </div>
+      )}
       <TourGallery
         tourName={tour.name}
         duration={tour.duration}

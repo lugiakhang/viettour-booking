@@ -1,4 +1,4 @@
-import Image from 'next/image';
+import { TourImage } from '@/components/tour-detail/TourImage';
 import type { TourScheduleOption } from '@/types/tour';
 
 interface ScheduleSummaryCardProps {
@@ -28,11 +28,10 @@ export function ScheduleSummaryCard({
 
       <div className="mt-3 grid grid-cols-1 items-center gap-4 rounded-xl border border-slate-200 bg-[#F8FAFC] p-3.5 sm:grid-cols-[140px_1fr_1fr]">
         <div className="relative h-20 overflow-hidden rounded-lg bg-slate-200">
-          <Image
+          <TourImage
             src={thumbnailUrl}
             alt={tourName}
             fill
-            unoptimized
             sizes="140px"
             className="object-cover"
           />
