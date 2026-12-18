@@ -2,9 +2,12 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { useAuth, ApiError } from '@/lib/auth-context';
+import { clearAuthNotice, peekAuthNotice } from '@/lib/api';
 import { MailIcon, LockIcon, EyeIcon, EyeOffIcon } from './icons';
+
+const subscribeNever = () => () => {};
 
 export function LoginForm() {
   const router = useRouter();
@@ -15,10 +18,25 @@ export function LoginForm() {
   const [remember, setRemember] = useState(true);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  // Thông báo khi bị đưa về đây do phiên hết hạn / tài khoản bị khóa (lưu ở sessionStorage bởi apiFetch).
+  const storedNotice = useSyncExternalStore(subscribeNever, peekAuthNotice, () => null);
+  const [noticeDismissed, setNoticeDismissed] = useState(false);
+  const notice = noticeDismissed ? '' : (storedNotice ?? '');
+  // Số giây còn phải chờ khi bị giới hạn tần suất (429).
+  const [cooldown, setCooldown] = useState(0);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = window.setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [cooldown]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (cooldown > 0) return;
     setError('');
+    setNoticeDismissed(true);
+    clearAuthNotice();
     if (!email.trim() || !password.trim()) {
       setError('Vui lòng nhập đầy đủ email và mật khẩu.');
       return;
@@ -28,6 +46,9 @@ export function LoginForm() {
       await login(email.trim(), password);
       router.push('/');
     } catch (err) {
+      if (err instanceof ApiError && err.statusCode === 429) {
+        setCooldown(err.retryAfterSeconds ?? 60);
+      }
       setError(err instanceof ApiError ? err.message : 'Không thể kết nối tới máy chủ. Vui lòng thử lại.');
     } finally {
       setLoading(false);
@@ -91,18 +112,25 @@ export function LoginForm() {
         Ghi nhớ đăng nhập
       </label>
 
+      {notice && !error && (
+        <div role="status" className="rounded-lg bg-[#FFF3E0] px-4 py-2.5 text-xs font-semibold text-[#B7791F]">
+          {notice}
+        </div>
+      )}
+
       {error && (
-        <div className="rounded-lg bg-[#FDEAEA] px-4 py-2.5 text-xs font-semibold text-[#D6372F]">
+        <div role="alert" className="rounded-lg bg-[#FDEAEA] px-4 py-2.5 text-xs font-semibold text-[#D6372F]">
           {error}
+          {cooldown > 0 && <span className="mt-1 block font-normal">Bạn có thể thử lại sau {cooldown} giây.</span>}
         </div>
       )}
 
       <button
         type="submit"
-        disabled={loading}
+        disabled={loading || cooldown > 0}
         className="w-full rounded-xl bg-[#F97316] py-3 text-sm font-bold text-white shadow transition-colors hover:bg-[#ea660c] disabled:opacity-60"
       >
-        {loading ? 'Đang đăng nhập...' : 'Đăng nhập'}
+        {loading ? 'Đang đăng nhập...' : cooldown > 0 ? `Vui lòng chờ ${cooldown} giây` : 'Đăng nhập'}
       </button>
 
       <p className="text-center text-xs text-[#555555]">
