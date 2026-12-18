@@ -1,6 +1,6 @@
 'use client';
 
-import Image from 'next/image';
+import { TourImage } from '@/components/tour-detail/TourImage';
 
 export interface AdminTourItem {
   id: string;
@@ -14,7 +14,17 @@ export interface AdminTourItem {
   description: string;
   subtitle: string;
   durationLabel: string;
-  schedules: { id: string; departureDate: string; maxSeats: number; priceOverride: number }[];
+  /** Tổng số lịch khởi hành (từ `scheduleCount` của GET /tours). */
+  scheduleCount: number;
+  /** Chi tiết lịch — chỉ có khi mở modal sửa (GET /tours/:id). */
+  schedules: {
+    id: string;
+    departureDate: string;
+    maxSeats: number;
+    bookedSeats: number;
+    /** null = theo giá tour. */
+    priceOverride: number | null;
+  }[];
 }
 
 const REGION_LABEL: Record<AdminTourItem['region'], string> = {
@@ -43,7 +53,16 @@ export function AdminToursTable({
   return (
     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[780px] text-left text-xs">
+        <table className="w-full min-w-[780px] table-fixed text-left text-xs">
+          <colgroup>
+            <col className="w-[88px]" />
+            <col />
+            <col className="w-[150px]" />
+            <col className="w-[100px]" />
+            <col className="w-[120px]" />
+            <col className="w-[110px]" />
+            <col className="w-[130px]" />
+          </colgroup>
           <thead className="border-b border-slate-200 bg-[#F8FAFC] font-bold text-[#555555]">
             <tr>
               <th className="px-4 py-3.5">Ảnh</th>
@@ -67,23 +86,22 @@ export function AdminToursTable({
                 <tr key={tour.id} className="hover:bg-slate-50/70">
                   <td className="px-4 py-3">
                     <div className="relative h-12 w-16 overflow-hidden rounded-lg bg-slate-100">
-                      <Image
+                      <TourImage
                         src={tour.thumbnailUrl}
                         alt={tour.name}
                         fill
-                        unoptimized
                         sizes="64px"
                         className="object-cover"
                       />
                     </div>
                   </td>
-                  <td className="px-4 py-3">
-                    <p className="font-bold text-[#15355E]">{tour.name}</p>
+                  <td className="max-w-[340px] px-4 py-3">
+                    <p className="font-bold text-[#15355E] [overflow-wrap:anywhere]">{tour.name}</p>
                     <p className="mt-0.5 text-[11px] text-[#777777]">
-                      {tour.schedules.length} lịch khởi hành
+                      {tour.scheduleCount} lịch khởi hành
                     </p>
                   </td>
-                  <td className="px-4 py-3 text-[#555555]">{tour.category}</td>
+                  <td className="max-w-[180px] px-4 py-3 text-[#555555] [overflow-wrap:anywhere]">{tour.category}</td>
                   <td className="px-4 py-3 text-[#555555]">{REGION_LABEL[tour.region]}</td>
                   <td className="px-4 py-3 font-bold text-[#F97316]">
                     {formatPrice(tour.price)}
@@ -93,7 +111,7 @@ export function AdminToursTable({
                       <button
                         type="button"
                         onClick={() => onToggleStatus(tour.id)}
-                        className={`rounded-full px-3 py-1 font-semibold transition ${
+                        className={`whitespace-nowrap rounded-full px-3 py-1 font-semibold transition ${
                           tour.status === 'active'
                             ? 'bg-[#E8F7EC] text-[#2E9E52] hover:bg-[#d5f0dd]'
                             : 'bg-slate-100 text-[#555555] hover:bg-slate-200'
@@ -103,7 +121,7 @@ export function AdminToursTable({
                       </button>
                     ) : (
                       <span
-                        className={`rounded-full px-3 py-1 font-semibold ${
+                        className={`whitespace-nowrap rounded-full px-3 py-1 font-semibold ${
                           tour.status === 'active'
                             ? 'bg-[#E8F7EC] text-[#2E9E52]'
                             : 'bg-slate-100 text-[#555555]'
