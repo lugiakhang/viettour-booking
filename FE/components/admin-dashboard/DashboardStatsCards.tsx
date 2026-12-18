@@ -76,16 +76,16 @@ export function DashboardStatsCards({
         <div
           key={card.title}
           data-testid={card.testId}
-          className={`flex min-w-0 items-center gap-4 rounded-2xl border border-slate-200/80 p-4 shadow-xs ${card.bg}`}
+          className={`flex min-w-0 items-center gap-3 rounded-2xl border border-slate-200/80 p-4 shadow-xs ${card.bg}`}
         >
           <span
-            className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full shadow-xs ${card.iconBg}`}
+            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full shadow-xs ${card.iconBg}`}
           >
             {card.icon}
           </span>
           <div className="min-w-0">
             <p className="text-xs font-medium text-[#555555]">{card.title}</p>
-            <p className={`mt-0.5 break-words text-xl font-extrabold ${card.valueColor}`} data-testid="stat-value">
+            <p className={`mt-0.5 whitespace-nowrap text-lg font-extrabold ${card.valueColor}`} data-testid="stat-value">
               {card.value}
             </p>
           </div>

@@ -56,7 +56,7 @@ export function ReportSummaryCards({ totalRevenue, paidBookings, rangeBookings, 
               {item.icon}
             </svg>
           </span>
-          <p className="mt-3 break-words text-xl font-extrabold text-[#15355E]" data-testid="report-value">{item.value}</p>
+          <p className="mt-3 whitespace-nowrap text-lg font-extrabold text-[#15355E]" data-testid="report-value">{item.value}</p>
           <p className="text-xs text-[#777777]">{item.label}</p>
         </div>
       ))}

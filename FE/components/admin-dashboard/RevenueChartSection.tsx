@@ -80,7 +80,7 @@ export function RevenueChartSection({
     : '';
 
   const hover = hoverIdx !== null ? points[hoverIdx] : undefined;
-  const TIP_W = 132;
+  const TIP_W = 150;
   const tipX = hover ? Math.min(Math.max(hover.x - TIP_W / 2, PAD_LEFT), WIDTH - PAD_RIGHT - TIP_W) : 0;
   const tipY = hover ? (hover.y < PAD_TOP + 44 ? hover.y + 12 : hover.y - 48) : 0;
 
@@ -160,7 +160,7 @@ export function RevenueChartSection({
                     x={PAD_LEFT - 8}
                     y={y + 4}
                     textAnchor="end"
-                    className="fill-[#777777] text-[10px]"
+                    className="fill-[#777777] text-[12px]"
                     data-axis-label="y"
                   >
                     {formatVndShort(tick)}
@@ -206,7 +206,7 @@ export function RevenueChartSection({
                       x={pt.x}
                       y={HEIGHT - 10}
                       textAnchor="middle"
-                      className="fill-[#777777] text-[10px]"
+                      className="fill-[#777777] text-[12px]"
                       data-axis-label="x"
                     >
                       {formatShortDay(pt.day)}
@@ -219,6 +219,7 @@ export function RevenueChartSection({
                     height={plotH}
                     fill="transparent"
                     data-hit-day={pt.day}
+                    data-revenue={pt.revenue}
                     onMouseEnter={() => setHoverIdx(idx)}
                     onMouseMove={() => setHoverIdx(idx)}
                     onClick={() => setHoverIdx(idx)}
@@ -229,11 +230,11 @@ export function RevenueChartSection({
 
             {hover && (
               <g transform={`translate(${tipX}, ${tipY})`} data-testid="chart-tooltip" pointerEvents="none">
-                <rect width={TIP_W} height="38" rx="6" fill="#15355E" />
-                <text x={TIP_W / 2} y="16" textAnchor="middle" className="fill-white text-[11px] font-bold">
+                <rect width={TIP_W} height="42" rx="6" fill="#15355E" />
+                <text x={TIP_W / 2} y="17" textAnchor="middle" className="fill-white text-[13px] font-bold">
                   {formatVnd(hover.revenue)}
                 </text>
-                <text x={TIP_W / 2} y="30" textAnchor="middle" className="fill-slate-300 text-[10px]">
+                <text x={TIP_W / 2} y="33" textAnchor="middle" className="fill-slate-300 text-[11px]">
                   Ngày {formatDay(hover.day)}
                 </text>
               </g>
