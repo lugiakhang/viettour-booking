@@ -15,6 +15,8 @@ import { User, UserRole } from '../entities/user.entity.js';
 import { CreateBookingDto } from './dto/create-booking.dto.js';
 import { QueryBookingDto } from './dto/query-booking.dto.js';
 import { UpdateBookingStatusDto } from './dto/update-booking-status.dto.js';
+import { vnDayRange, vnToday } from '../common/vn-day-range.js';
+import { assertTransition } from './booking-status.js';
 
 @Injectable()
 export class BookingsService {
@@ -39,6 +41,10 @@ export class BookingsService {
       }
       if (schedule.tour.status !== TourStatus.ACTIVE) {
         throw new BadRequestException('Tour hiện không hoạt động');
+      }
+      // departureDate là cột date (YYYY-MM-DD), so sánh chuỗi với "hôm nay" theo giờ VN.
+      if (schedule.departureDate < vnToday()) {
+        throw new BadRequestException('Lịch khởi hành đã qua');
       }
 
       const seatsNeeded = dto.details.filter(
@@ -124,13 +130,15 @@ export class BookingsService {
     if (query.tourId) {
       qb.andWhere('tour.id = :tourId', { tourId: query.tourId });
     }
-    if (query.from) {
-      qb.andWhere('booking.createdAt >= :from', { from: new Date(query.from) });
+    const range = vnDayRange(query.from, query.to);
+    if (range.from && range.to && range.from > range.to) {
+      throw new BadRequestException('Ngày bắt đầu phải trước hoặc bằng ngày kết thúc');
     }
-    if (query.to) {
-      const toDate = new Date(query.to);
-      toDate.setHours(23, 59, 59, 999);
-      qb.andWhere('booking.createdAt <= :to', { to: toDate });
+    if (range.from) {
+      qb.andWhere('booking.createdAt >= :from', { from: range.from });
+    }
+    if (range.to) {
+      qb.andWhere('booking.createdAt <= :to', { to: range.to });
     }
 
     return qb.orderBy('booking.createdAt', 'DESC').getMany();
@@ -155,24 +163,43 @@ export class BookingsService {
     return booking;
   }
 
-  async updateStatus(id: string, dto: UpdateBookingStatusDto) {
+  /**
+   * Đổi trạng thái đơn trong một giao dịch. Dòng đơn được khóa (`pessimistic_write`) TRƯỚC khi
+   * đọc trạng thái nên hai request song song xếp hàng: request sau thấy trạng thái mới và bị
+   * từ chối theo bảng chuyển trạng thái, nhờ đó chỗ chỉ được hoàn/giữ đúng một lần.
+   * `ownerId` (khách tự hủy) chỉ cho phép đổi đơn của chính mình.
+   */
+  async updateStatus(id: string, dto: UpdateBookingStatusDto, ownerId?: string) {
     return this.dataSource.transaction(async (manager) => {
-      const booking = await manager.getRepository(Booking).findOne({
+      const bookingRepo = manager.getRepository(Booking);
+      // Khóa FOR UPDATE không đi kèm outer join, nên đọc riêng dòng đơn rồi mới lấy quan hệ.
+      const locked = await bookingRepo
+        .createQueryBuilder('booking')
+        .setLock('pessimistic_write')
+        .where('booking.id = :id', { id })
+        .getOne();
+      if (!locked) {
+        throw new NotFoundException('Đơn đặt tour không tồn tại');
+      }
+      const booking = await bookingRepo.findOne({
         where: { id },
-        relations: {
-          tourSchedule: true,
-          details: true,
-        },
+        relations: { user: true, tourSchedule: true, details: true },
       });
       if (!booking) {
         throw new NotFoundException('Đơn đặt tour không tồn tại');
       }
+      if (ownerId !== undefined && booking.user.id !== ownerId) {
+        throw new ForbiddenException('Bạn không có quyền hủy đơn đặt tour này');
+      }
+      if (ownerId !== undefined && booking.status !== BookingStatus.PENDING) {
+        throw new BadRequestException('Chỉ có thể hủy đơn đang chờ xác nhận');
+      }
+
+      assertTransition(booking.status, dto.status);
 
       const releaseStatuses = new Set([BookingStatus.REJECTED, BookingStatus.CANCELLED]);
-      const wasReleased = releaseStatuses.has(booking.status);
-      const willRelease = releaseStatuses.has(dto.status);
-
-      if (!wasReleased && willRelease) {
+      if (releaseStatuses.has(dto.status)) {
+        // Từ pending/confirmed (đang giữ chỗ) sang rejected/cancelled: hoàn chỗ đúng một lần.
         const seatsToRelease = booking.details.filter(
           (d) => d.passengerType !== PassengerType.INFANT,
         ).length;
@@ -184,40 +211,18 @@ export class BookingsService {
           schedule.bookedSeats = Math.max(0, schedule.bookedSeats - seatsToRelease);
           await manager.getRepository(TourSchedule).save(schedule);
         }
-      } else if (wasReleased && !willRelease) {
-        const seatsToReserve = booking.details.filter(
-          (d) => d.passengerType !== PassengerType.INFANT,
-        ).length;
-        const schedule = await manager.getRepository(TourSchedule).findOne({
-          where: { id: booking.tourSchedule.id },
-          lock: { mode: 'pessimistic_write' },
-        });
-        if (!schedule || schedule.bookedSeats + seatsToReserve > schedule.maxSeats) {
-          throw new BadRequestException('Lịch khởi hành không đủ chỗ trống để khôi phục đơn');
-        }
-        schedule.bookedSeats += seatsToReserve;
-        await manager.getRepository(TourSchedule).save(schedule);
       }
 
       booking.status = dto.status;
-      return manager.getRepository(Booking).save(booking);
+      await bookingRepo.save(booking);
+      return bookingRepo.findOne({
+        where: { id },
+        relations: { tourSchedule: { tour: true }, details: true },
+      });
     });
   }
 
   async cancelMyBooking(userId: string, bookingId: string) {
-    const booking = await this.bookingRepository.findOne({
-      where: { id: bookingId },
-      relations: { user: true },
-    });
-    if (!booking) {
-      throw new NotFoundException('Đơn đặt tour không tồn tại');
-    }
-    if (booking.user.id !== userId) {
-      throw new ForbiddenException('Bạn không có quyền hủy đơn đặt tour này');
-    }
-    if (booking.status !== BookingStatus.PENDING) {
-      throw new BadRequestException('Chỉ có thể hủy đơn đang chờ xác nhận');
-    }
-    return this.updateStatus(bookingId, { status: BookingStatus.CANCELLED });
+    return this.updateStatus(bookingId, { status: BookingStatus.CANCELLED }, userId);
   }
 }
