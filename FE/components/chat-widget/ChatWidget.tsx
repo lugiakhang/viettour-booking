@@ -3,6 +3,8 @@
 import { useRef, useState, type FormEvent } from 'react';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
+const MAX_MESSAGE_LENGTH = 5000;
+const FALLBACK_ERROR = 'Chatbot đang bận, bạn thử lại sau ít phút nhé.';
 
 interface ChatMessage {
   role: 'user' | 'assistant';
@@ -49,7 +51,12 @@ export function ChatWidget() {
       });
 
       if (!res.ok) {
-        throw new Error(`status-${res.status}`);
+        // BE trả lỗi tiếng Việt dễ hiểu (chưa cấu hình, quá dài, tạm ngừng...) thì hiện đúng chữ đó.
+        const body = (await res.json().catch(() => null)) as { message?: string | string[] } | null;
+        const serverMessage = Array.isArray(body?.message) ? body?.message.join(', ') : body?.message;
+        throw new Error(
+          res.status === 400 || res.status === 503 ? (serverMessage ?? FALLBACK_ERROR) : FALLBACK_ERROR,
+        );
       }
 
       const data = (await res.json()) as { reply?: string };
@@ -57,8 +64,8 @@ export function ChatWidget() {
         ...prev,
         { role: 'assistant', content: data.reply ?? 'Xin lỗi, hiện tại tôi chưa thể trả lời.' },
       ]);
-    } catch {
-      setErrorMessage('Chatbot đang bận, bạn thử lại sau ít phút nhé.');
+    } catch (err) {
+      setErrorMessage(err instanceof Error && err.message ? err.message : FALLBACK_ERROR);
     } finally {
       setSending(false);
       scrollToBottom();
@@ -93,11 +100,11 @@ export function ChatWidget() {
             </button>
           </div>
 
-          <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto bg-[#F8FAFC] p-4">
+          <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto overflow-x-hidden bg-[#F8FAFC] p-4">
             {messages.map((m, idx) => (
               <div
                 key={idx}
-                className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed ${
+                className={`min-w-0 max-w-[85%] whitespace-pre-wrap break-words [overflow-wrap:anywhere] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed ${
                   m.role === 'user'
                     ? 'ml-auto rounded-br-sm bg-[#F97316] text-white'
                     : 'rounded-bl-sm bg-white text-[#333333] shadow-xs'
@@ -114,7 +121,7 @@ export function ChatWidget() {
               </div>
             )}
             {errorMessage && (
-              <div className="rounded-xl bg-[#FDEAEA] px-3.5 py-2.5 text-[11px] font-semibold text-[#D6372F]">
+              <div role="alert" className="break-words rounded-xl bg-[#FDEAEA] px-3.5 py-2.5 text-[11px] font-semibold text-[#D6372F]">
                 {errorMessage}
               </div>
             )}
@@ -125,8 +132,9 @@ export function ChatWidget() {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
+              maxLength={MAX_MESSAGE_LENGTH}
               placeholder="Nhập câu hỏi của bạn..."
-              className="flex-1 rounded-full border border-slate-200 px-3.5 py-2 text-xs text-[#333333] outline-none focus:border-[#1A73C7]"
+              className="min-w-0 flex-1 rounded-full border border-slate-200 px-3.5 py-2 text-xs text-[#333333] outline-none focus:border-[#1A73C7]"
             />
             <button
               type="submit"
