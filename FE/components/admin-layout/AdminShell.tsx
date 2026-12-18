@@ -1,11 +1,55 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuth, type AuthUser } from '@/lib/auth-context';
 import { apiFetch } from '@/lib/api';
+
+/** Sự kiện do trang quản lý đơn phát sau mỗi lần đổi trạng thái đơn thành công. */
+const BOOKINGS_CHANGED_EVENT = 'viettour:bookings-changed';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
+
+function resolveAvatarUrl(avatarUrl: string | null | undefined): string | null {
+  if (!avatarUrl) return null;
+  return avatarUrl.startsWith('http') ? avatarUrl : `${API_BASE_URL}${avatarUrl}`;
+}
+
+function getInitials(fullName: string | undefined): string {
+  const parts = (fullName ?? '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'AD';
+  const first = parts[0][0] ?? '';
+  const last = parts.length > 1 ? (parts[parts.length - 1][0] ?? '') : '';
+  return (first + last).toUpperCase();
+}
+
+function HeaderAvatar({ fullName, avatarUrl }: { fullName?: string; avatarUrl?: string | null }) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const src = resolveAvatarUrl(avatarUrl);
+  if (src && src !== failedUrl) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- ảnh do BE phục vụ, có chữ cái đầu dự phòng khi lỗi
+      <img
+        src={src}
+        alt={fullName ?? 'Ảnh đại diện'}
+        width={34}
+        height={34}
+        data-testid="header-avatar"
+        onError={() => setFailedUrl(src)}
+        className="h-[34px] w-[34px] rounded-full object-cover"
+      />
+    );
+  }
+  return (
+    <span
+      aria-label={fullName ?? 'Ảnh đại diện'}
+      data-testid="header-avatar-initials"
+      className="flex h-[34px] w-[34px] items-center justify-center rounded-full bg-[#1A73C7] text-xs font-bold text-white"
+    >
+      {getInitials(fullName)}
+    </span>
+  );
+}
 
 const ROLE_LABELS: Record<AuthUser['role'], string> = {
   customer: 'Khách hàng',
@@ -121,18 +165,53 @@ function getPageTitle(pathname: string) {
 export function AdminShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
+  const [bellNonce, setBellNonce] = useState(0);
+  const pendingRequestId = useRef(0);
   const { user } = useAuth();
   const visibleNav = ADMIN_NAV.filter((item) => !user || item.roles.includes(user.role));
   const roleLabel = user ? ROLE_LABELS[user.role] : '';
 
-  useEffect(() => {
+  // Tải lại số đơn chờ duyệt. Bỏ qua kết quả của các lần gọi cũ hơn (tránh số cũ ghi đè số mới).
+  const refreshPendingCount = useCallback(() => {
     if (!user) return;
+    const requestId = ++pendingRequestId.current;
     apiFetch<unknown[]>('/bookings?status=pending')
-      .then((res) => setPendingCount(res.length))
-      .catch(() => setPendingCount(0));
-  }, [user, pathname]);
+      .then((res) => {
+        if (requestId === pendingRequestId.current) setPendingCount(res.length);
+      })
+      .catch(() => {
+        // Lỗi mạng thoáng qua: giữ nguyên số đang hiển thị thay vì nhảy về 0.
+      });
+  }, [user]);
+
+  useEffect(() => {
+    refreshPendingCount();
+  }, [refreshPendingCount, pathname]);
+
+  // Trang quản lý đơn phát sự kiện sau khi duyệt/từ chối/hủy...: chuông giảm ngay, không cần F5.
+  useEffect(() => {
+    window.addEventListener(BOOKINGS_CHANGED_EVENT, refreshPendingCount);
+    return () => window.removeEventListener(BOOKINGS_CHANGED_EVENT, refreshPendingCount);
+  }, [refreshPendingCount]);
+
+  const onBookingsPage = pathname.startsWith('/admin/bookings');
+
+  const handleBellClick = () => {
+    const alreadyFiltered = onBookingsPage && searchParams.toString() === 'status=pending';
+    if (alreadyFiltered) {
+      // URL không đổi nên Next không tự dựng lại trang; ép trang đọc lại bộ lọc từ URL.
+      setBellNonce((n) => n + 1);
+    } else {
+      router.push('/admin/bookings?status=pending');
+    }
+    refreshPendingCount();
+  };
+
+  // Trang đơn đặt tour đọc bộ lọc `status` từ URL khi dựng lần đầu; dựng lại khi URL đổi (bấm chuông lúc đang ở trang đó).
+  const mainKey = onBookingsPage ? `${searchParams.toString()}#${bellNonce}` : undefined;
 
   return (
     <div className="flex min-h-screen bg-[#F1F5F9] text-[#333333]">
@@ -144,7 +223,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-[#0E2A4A] text-white transition-transform duration-200 lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-[#0E2A4A] text-white transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:self-start lg:translate-x-0 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -171,7 +250,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           </Link>
         </div>
 
-        <nav className="flex-1 space-y-1 px-3 py-4 text-xs font-medium">
+        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4 text-xs font-medium">
           {visibleNav.map((item) => {
             const isActive =
               item.href === '/admin'
@@ -235,7 +314,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
             <button
               type="button"
               aria-label="Thông báo"
-              onClick={() => router.push('/admin/bookings?status=pending')}
+              data-testid="bell-button"
+              onClick={handleBellClick}
               className="relative rounded-full p-2 text-[#555555] hover:bg-slate-100"
               title={`${pendingCount} đơn đang chờ duyệt`}
             >
@@ -244,20 +324,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 <path d="M13.73 21a2 2 0 0 1-3.46 0" />
               </svg>
               {pendingCount > 0 && (
-                <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#D6372F] text-[10px] font-bold text-white">
+                <span data-testid="bell-badge" className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#D6372F] text-[10px] font-bold text-white">
                   {pendingCount > 9 ? '9+' : pendingCount}
                 </span>
               )}
             </button>
 
             <div className="flex items-center gap-2.5 border-l border-slate-200 pl-4">
-              <Image
-                src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=100&q=80"
-                alt="Admin"
-                width={34}
-                height={34}
-                className="h-8.5 w-8.5 rounded-full object-cover"
-              />
+              <HeaderAvatar fullName={user?.fullName} avatarUrl={user?.avatarUrl} />
               <div className="hidden text-xs sm:block">
                 <p className="font-bold text-[#15355E]">{user?.fullName ?? 'Admin'}</p>
                 <p className="text-[11px] text-[#777777]">{roleLabel}</p>
@@ -266,7 +340,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6">{children}</main>
+        <main key={mainKey} className="min-w-0 flex-1 p-4 sm:p-6">
+          {children}
+        </main>
       </div>
     </div>
   );
