@@ -10,7 +10,8 @@ async function bootstrap() {
     instrument: ObserveInstrument,
   });
   // Cho phép FE (chạy ở origin/port khác lúc dev lẫn production) gọi API thật qua fetch từ trình duyệt.
-  app.enableCors({ origin: true, credentials: true });
+  // Retry-After phải được "expose" để FE (khác origin) đọc được và hiện đếm ngược khi bị giới hạn tần suất.
+  app.enableCors({ origin: true, credentials: true, exposedHeaders: ['Retry-After'] });
   const uploadsPath = join(process.cwd(), 'uploads');
   mkdirSync(uploadsPath, { recursive: true });
   app.useStaticAssets(uploadsPath, { prefix: '/uploads/' });

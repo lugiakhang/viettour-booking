@@ -62,16 +62,30 @@ export class UsersService {
   }
 
   async adminUpdate(id: string, dto: AdminUpdateUserDto) {
-    const user = await this.userRepository.findOne({ where: { id } });
-    if (!user) {
-      throw new NotFoundException('Người dùng không tồn tại');
+    // Một câu UPDATE ... RETURNING chỉ đụng đúng cột được gửi lên (không đọc-sửa-ghi cả dòng), nên hai
+    // yêu cầu chạy song song không ghi đè cột của nhau, và phản hồi luôn là trạng thái SAU khi lưu
+    // do chính yêu cầu này ghi (không phải bản cũ đọc trước đó).
+    const changes: Partial<Pick<User, 'role' | 'isActive'>> = {};
+    if (dto.role !== undefined) changes.role = dto.role;
+    if (dto.isActive !== undefined) changes.isActive = dto.isActive;
+
+    if (Object.keys(changes).length === 0) {
+      return this.findOne(id);
     }
 
-    if (dto.role !== undefined) user.role = dto.role;
-    if (dto.isActive !== undefined) user.isActive = dto.isActive;
+    const result = await this.userRepository
+      .createQueryBuilder()
+      .update(User)
+      .set(changes)
+      .where('id = :id', { id })
+      .returning('*')
+      .execute();
 
-    const saved = await this.userRepository.save(user);
-    return this.sanitizeUser(saved);
+    const row = (result.raw as Array<Record<string, unknown>>)[0];
+    if (!row) {
+      throw new NotFoundException('Người dùng không tồn tại');
+    }
+    return this.sanitizeUser(this.userRepository.create(row as Partial<User>));
   }
 
   async remove(id: string, currentUserId: string) {
