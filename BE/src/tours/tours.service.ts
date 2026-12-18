@@ -112,18 +112,20 @@ export class ToursService {
   }
 
   async findOne(id: string) {
-    const tour = await this.tourRepository.findOne({
-      where: { id },
-      relations: {
-        category: true,
-        images: true,
-        schedules: true,
-        reviews: { user: true },
-      },
-      order: {
-        schedules: { departureDate: 'ASC' },
-      },
-    });
+    // Endpoint công khai: chỉ lấy các field công khai của người đánh giá (id, tên, avatar) ở mức
+    // truy vấn — không load email/SĐT/vai trò... của họ ra khỏi DB, nên không thể lọt vào response.
+    const tour = await this.tourRepository
+      .createQueryBuilder('tour')
+      .leftJoinAndSelect('tour.category', 'category')
+      .leftJoinAndSelect('tour.images', 'image')
+      .leftJoinAndSelect('tour.schedules', 'schedule')
+      .leftJoinAndSelect('tour.reviews', 'review')
+      .leftJoin('review.user', 'reviewer')
+      .addSelect(['reviewer.id', 'reviewer.fullName', 'reviewer.avatarUrl'])
+      .where('tour.id = :id', { id })
+      .orderBy('schedule.departureDate', 'ASC')
+      .addOrderBy('review.createdAt', 'DESC')
+      .getOne();
     if (!tour) {
       throw new NotFoundException('Tour không tồn tại');
     }

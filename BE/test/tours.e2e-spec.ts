@@ -90,6 +90,7 @@ describe('Quản lý tour (e2e)', () => {
         `DELETE FROM bookings WHERE "tourScheduleId" IN (SELECT id FROM tour_schedules WHERE "tourId" = ANY($1))`,
         [ids],
       );
+      await ds.query('DELETE FROM reviews WHERE "tourId" = ANY($1)', [ids]);
       await ds.query('DELETE FROM tour_schedules WHERE "tourId" = ANY($1)', [ids]);
       await ds.query('DELETE FROM tour_images WHERE "tourId" = ANY($1)', [ids]);
       await ds.query('DELETE FROM tours WHERE id = ANY($1)', [ids]);
@@ -378,6 +379,54 @@ describe('Quản lý tour (e2e)', () => {
       expect(updated?.priceOverride).toBeNull();
       expect(schedules.some((s) => s.id === b.id)).toBe(false);
       expect((await http().get(`/tours/${tour.id}`)).body.name).toBe(`${tour.name}-ok`);
+    });
+  });
+
+  describe('Riêng tư: người đánh giá trong dữ liệu công khai', () => {
+    const PUBLIC_REVIEWER_FIELDS = ['avatarUrl', 'fullName', 'id'];
+    let tourWithReview: string;
+
+    beforeAll(async () => {
+      const tour = await createTour('review-privacy');
+      tourWithReview = tour.id;
+      const customer = await ds.query<{ id: string }[]>(
+        `SELECT id FROM users WHERE email = 'customer@test.com'`,
+      );
+      await ds.query(
+        `INSERT INTO reviews ("tourId", "userId", rating, comment) VALUES ($1, $2, 5, 'FIX-B đánh giá thử')`,
+        [tour.id, customer[0].id],
+      );
+    });
+
+    it('GET /tours/:id KHÔNG token: reviews[].user chỉ có id, fullName, avatarUrl', async () => {
+      const res = await http().get(`/tours/${tourWithReview}`);
+      expect(res.status).toBe(200);
+      const reviews = res.body.reviews as { user: Record<string, unknown> }[];
+      expect(reviews.length).toBeGreaterThan(0);
+      for (const review of reviews) {
+        expect(Object.keys(review.user).sort()).toEqual(PUBLIC_REVIEWER_FIELDS);
+        expect(typeof review.user.fullName).toBe('string');
+      }
+      const raw = JSON.stringify(res.body);
+      expect(raw).not.toContain('customer@test.com');
+    });
+
+    it('GET /tours/:id/reviews không token: user chỉ có id, fullName, avatarUrl', async () => {
+      const res = await http().get(`/tours/${tourWithReview}/reviews`);
+      expect(res.status).toBe(200);
+      expect(res.body.length).toBeGreaterThan(0);
+      for (const review of res.body as { user: Record<string, unknown> }[]) {
+        expect(Object.keys(review.user).sort()).toEqual(PUBLIC_REVIEWER_FIELDS);
+      }
+    });
+
+    it('GET /reviews/recent không token: user chỉ có id, fullName, avatarUrl', async () => {
+      const res = await http().get('/reviews/recent').query({ limit: 20 });
+      expect(res.status).toBe(200);
+      expect(res.body.length).toBeGreaterThan(0);
+      for (const review of res.body as { user: Record<string, unknown> }[]) {
+        expect(Object.keys(review.user).sort()).toEqual(PUBLIC_REVIEWER_FIELDS);
+      }
     });
   });
 });
