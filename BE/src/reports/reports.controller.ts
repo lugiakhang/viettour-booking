@@ -19,13 +19,13 @@ export class ReportsController {
   }
 
   @Get('top-tours')
-  getTopTours() {
-    return this.reportsService.getTopTours();
+  getTopTours(@Query() query: RevenueQueryDto) {
+    return this.reportsService.getTopTours(query);
   }
 
   @Get('bookings-by-status')
-  getBookingsByStatus() {
-    return this.reportsService.getBookingsByStatus();
+  getBookingsByStatus(@Query() query: RevenueQueryDto) {
+    return this.reportsService.getBookingsByStatus(query);
   }
 
   @Get('revenue-by-day')
