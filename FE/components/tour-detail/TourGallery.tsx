@@ -1,8 +1,8 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { useState } from 'react';
+import { TourImage } from '@/components/tour-detail/TourImage';
 
 interface TourGalleryProps {
   tourName: string;
@@ -34,13 +34,13 @@ export function TourGallery({ tourName, duration, images }: TourGalleryProps) {
           Danh sách tour
         </Link>
         <span>/</span>
-        <span className="font-semibold text-[#333333]">{tourName}</span>
+        <span className="min-w-0 font-semibold text-[#333333] [overflow-wrap:anywhere]">{tourName}</span>
       </nav>
 
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1.6fr_1fr]">
         <div className="relative h-72 overflow-hidden rounded-xl bg-slate-200 sm:h-96">
           {safeImages[activeIndex] && (
-            <Image
+            <TourImage
               src={safeImages[activeIndex]}
               alt={tourName}
               fill
@@ -89,7 +89,7 @@ export function TourGallery({ tourName, duration, images }: TourGalleryProps) {
                   activeIndex === realIndex ? 'ring-2 ring-[#F97316]' : ''
                 }`}
               >
-                <Image
+                <TourImage
                   src={img}
                   alt={`${tourName} ${realIndex + 1}`}
                   fill

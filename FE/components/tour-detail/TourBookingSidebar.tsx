@@ -11,14 +11,18 @@ interface TourBookingSidebarProps {
 const formatPrice = (price: number) => `${price.toLocaleString('vi-VN')}đ`;
 
 export function TourBookingSidebar({ tour }: TourBookingSidebarProps) {
+  // Lịch đã qua không chọn được; tour "Ngừng bán" hoặc chưa có lịch sắp tới thì không có nút Đặt.
+  const upcomingSchedules = tour.schedules.filter((s) => !s.isPast);
+  const isInactive = tour.status === 'inactive';
+  const canBook = !isInactive && upcomingSchedules.length > 0;
   const [selectedScheduleId, setSelectedScheduleId] = useState(
-    tour.schedules[0]?.id ?? '',
+    upcomingSchedules[0]?.id ?? '',
   );
   const [adults, setAdults] = useState(2);
   const [children, setChildren] = useState(1);
 
   const activeSchedule =
-    tour.schedules.find((s) => s.id === selectedScheduleId) ?? tour.schedules[0];
+    upcomingSchedules.find((s) => s.id === selectedScheduleId) ?? upcomingSchedules[0];
 
   const unitPrice = activeSchedule?.priceOverride ?? tour.price;
   const childPrice = Math.round(unitPrice * 0.7);
@@ -35,7 +39,7 @@ export function TourBookingSidebar({ tour }: TourBookingSidebarProps) {
       </div>
 
       <div className="p-5">
-        <h3 className="text-base font-bold text-[#15355E]">
+        <h3 className="text-base font-bold text-[#15355E] [overflow-wrap:anywhere]">
           {tour.name.split('–')[0].trim()}
         </h3>
 
@@ -60,22 +64,28 @@ export function TourBookingSidebar({ tour }: TourBookingSidebarProps) {
             <span>📅</span>
             <span>Lịch khởi hành</span>
           </label>
-          <div className="mt-2 flex items-center gap-2">
-            <select
-              value={selectedScheduleId}
-              onChange={(e) => setSelectedScheduleId(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-[#333333] outline-none"
-            >
-              {tour.schedules.map((sch) => (
-                <option key={sch.id} value={sch.id}>
-                  {sch.label}
-                </option>
-              ))}
-            </select>
-            <span className="shrink-0 rounded-md bg-[#E8F7EC] px-2.5 py-1.5 text-[11px] font-bold text-[#2E9E52]">
-              Còn {activeSchedule?.availableSeats ?? 0} chỗ
-            </span>
-          </div>
+          {upcomingSchedules.length === 0 ? (
+            <p className="mt-2 rounded-lg bg-[#F8FAFC] px-3 py-2 text-xs font-semibold text-[#777777]">
+              Chưa có lịch khởi hành
+            </p>
+          ) : (
+            <div className="mt-2 flex items-center gap-2">
+              <select
+                value={activeSchedule?.id ?? ''}
+                onChange={(e) => setSelectedScheduleId(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-[#333333] outline-none"
+              >
+                {upcomingSchedules.map((sch) => (
+                  <option key={sch.id} value={sch.id}>
+                    {sch.label}
+                  </option>
+                ))}
+              </select>
+              <span className="shrink-0 rounded-md bg-[#E8F7EC] px-2.5 py-1.5 text-[11px] font-bold text-[#2E9E52]">
+                Còn {activeSchedule?.availableSeats ?? 0} chỗ
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="mt-4">
@@ -148,13 +158,22 @@ export function TourBookingSidebar({ tour }: TourBookingSidebarProps) {
           </p>
         </div>
 
-        <Link
-          href={bookHref}
-          className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#F97316] py-3 text-sm font-bold text-white shadow transition-colors hover:bg-[#ea660c]"
-        >
-          <span>🛒 Đặt tour ngay</span>
-          <span>→</span>
-        </Link>
+        {canBook ? (
+          <Link
+            href={bookHref}
+            className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#F97316] py-3 text-sm font-bold text-white shadow transition-colors hover:bg-[#ea660c]"
+          >
+            <span>🛒 Đặt tour ngay</span>
+            <span>→</span>
+          </Link>
+        ) : (
+          <p
+            role="status"
+            className="mt-4 rounded-xl bg-slate-100 py-3 text-center text-sm font-bold text-[#777777]"
+          >
+            {isInactive ? 'Tour tạm ngừng bán' : 'Chưa có lịch để đặt'}
+          </p>
+        )}
 
         <div className="mt-4 border-t border-slate-100 pt-3 text-center">
           <p className="text-xs text-[#555555]">📞 Hotline tư vấn</p>

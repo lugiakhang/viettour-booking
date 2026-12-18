@@ -40,6 +40,7 @@ export function TourPricingSection({
               ✓ Bao gồm
             </div>
             <ul className="space-y-2 p-4 text-xs text-[#333333]">
+              {included.length === 0 && <li className="text-[#777777]">Đang cập nhật.</li>}
               {included.map((item) => (
                 <li key={item} className="flex items-center gap-2">
                   <span className="font-bold text-[#2E9E52]">✓</span>
@@ -54,6 +55,7 @@ export function TourPricingSection({
               ✕ Không bao gồm
             </div>
             <ul className="space-y-2 p-4 text-xs text-[#333333]">
+              {excluded.length === 0 && <li className="text-[#777777]">Đang cập nhật.</li>}
               {excluded.map((item) => (
                 <li key={item} className="flex items-center gap-2">
                   <span className="font-bold text-[#D6372F]">✕</span>
