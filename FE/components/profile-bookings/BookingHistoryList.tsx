@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { apiFetch, ApiError } from '@/lib/api';
 import { FALLBACK_THUMBNAIL } from '@/lib/tour-adapter';
+import { formatDateVN } from '@/components/admin-bookings/format';
 
 type OrderStatus = 'pending' | 'confirmed' | 'rejected' | 'cancelled' | 'completed';
 
@@ -44,13 +45,13 @@ const STATUS_BADGE: Record<
     dotBg: 'bg-[#F6A609]',
   },
   confirmed: {
-    label: 'Đã duyệt',
+    label: 'Đã xác nhận',
     bg: 'bg-[#E8F7EC]',
     text: 'text-[#2E9E52]',
     dotBg: 'bg-[#2E9E52]',
   },
   rejected: {
-    label: 'Bị từ chối',
+    label: 'Từ chối',
     bg: 'bg-[#FDEAEA]',
     text: 'text-[#D6372F]',
     dotBg: 'bg-[#D6372F]',
@@ -62,7 +63,7 @@ const STATUS_BADGE: Record<
     dotBg: 'bg-[#D6372F]',
   },
   completed: {
-    label: 'Đã hoàn thành',
+    label: 'Hoàn thành',
     bg: 'bg-[#EAF4FF]',
     text: 'text-[#1A73C7]',
     dotBg: 'bg-[#1A73C7]',
@@ -80,24 +81,25 @@ export function BookingHistoryList() {
   const [error, setError] = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
 
+  const mapBookings = (res: ApiMyBooking[]): BookingHistoryItem[] =>
+    res.map((b) => ({
+      id: b.id,
+      tourId: b.tourSchedule.tour.id,
+      tourName: b.tourSchedule.tour.name,
+      bookingCode: b.bookingCode,
+      departureDate: formatDateVN(b.tourSchedule.departureDate),
+      guests: b.details.length,
+      totalPrice: Number(b.totalPrice),
+      status: b.status,
+      thumbnailUrl: b.tourSchedule.tour.thumbnailUrl || FALLBACK_THUMBNAIL,
+    }));
+
   useEffect(() => {
     let cancelled = false;
     apiFetch<ApiMyBooking[]>('/bookings/me')
       .then((res) => {
         if (cancelled) return;
-        setBookings(
-          res.map((b) => ({
-            id: b.id,
-            tourId: b.tourSchedule.tour.id,
-            tourName: b.tourSchedule.tour.name,
-            bookingCode: b.bookingCode,
-            departureDate: new Date(b.tourSchedule.departureDate).toLocaleDateString('vi-VN'),
-            guests: b.details.length,
-            totalPrice: Number(b.totalPrice),
-            status: b.status,
-            thumbnailUrl: b.tourSchedule.tour.thumbnailUrl || FALLBACK_THUMBNAIL,
-          })),
-        );
+        setBookings(mapBookings(res));
       })
       .catch((err) => {
         if (cancelled) return;
@@ -144,6 +146,12 @@ export function BookingHistoryList() {
       );
     } catch (err) {
       alert(err instanceof ApiError ? err.message : 'Hủy đơn thất bại, vui lòng thử lại.');
+      // Đơn có thể đã được nhân viên xử lý trước đó: tải lại để hiển thị đúng trạng thái hiện tại.
+      try {
+        setBookings(mapBookings(await apiFetch<ApiMyBooking[]>('/bookings/me')));
+      } catch {
+        /* giữ nguyên danh sách hiện tại */
+      }
     } finally {
       setCancellingId(null);
     }
@@ -152,10 +160,10 @@ export function BookingHistoryList() {
   const tabs: { key: 'all' | OrderStatus; label: string; count: number }[] = [
     { key: 'all', label: 'Tất cả', count: counts.all },
     { key: 'pending', label: 'Chờ duyệt', count: counts.pending },
-    { key: 'confirmed', label: 'Đã duyệt', count: counts.confirmed },
-    { key: 'rejected', label: 'Bị từ chối', count: counts.rejected },
+    { key: 'confirmed', label: 'Đã xác nhận', count: counts.confirmed },
+    { key: 'rejected', label: 'Từ chối', count: counts.rejected },
     { key: 'cancelled', label: 'Đã hủy', count: counts.cancelled },
-    { key: 'completed', label: 'Đã hoàn thành', count: counts.completed },
+    { key: 'completed', label: 'Hoàn thành', count: counts.completed },
   ];
 
   return (
