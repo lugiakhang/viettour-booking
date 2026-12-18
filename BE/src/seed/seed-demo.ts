@@ -30,6 +30,7 @@ import { PaymentConfig } from '../entities/payment-config.entity.js';
 import { ChatbotConfig } from '../entities/chatbot-config.entity.js';
 import { Favorite } from '../entities/favorite.entity.js';
 import { ContactMessage } from '../entities/contact-message.entity.js';
+import { vnDayKey } from '../common/vn-day-range.js';
 
 const isReset = process.argv.includes('--reset');
 
@@ -130,10 +131,9 @@ const TOURS: TourSeed[] = [
   },
 ];
 
+// Ngày khởi hành tính theo giờ Việt Nam (không lệch ngày khi máy chạy seed ở múi giờ UTC).
 function futureDate(daysFromNow: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + daysFromNow);
-  return d.toISOString().slice(0, 10);
+  return vnDayKey(new Date(Date.now() + daysFromNow * 24 * 60 * 60 * 1000));
 }
 
 async function main() {
