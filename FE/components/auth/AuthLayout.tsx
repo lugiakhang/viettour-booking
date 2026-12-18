@@ -28,7 +28,7 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
 
         <div className="relative z-10">
           <blockquote className="text-xl font-semibold leading-relaxed">
-            "Mỗi hành trình là một câu chuyện mới. Hãy để VietTour đồng hành cùng bạn khám phá Việt Nam."
+            &ldquo;Mỗi hành trình là một câu chuyện mới. Hãy để VietTour đồng hành cùng bạn khám phá Việt Nam.&rdquo;
           </blockquote>
           <p className="mt-4 text-sm text-slate-300">
             Hơn 10.000+ khách hàng đã tin tưởng lựa chọn VietTour cho các chuyến đi của mình.
