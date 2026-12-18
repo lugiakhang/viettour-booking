@@ -6,7 +6,8 @@ export interface RecentBookingRow {
   code: string;
   customer: string;
   tourName: string;
-  date: string;
+  /** Ngày khởi hành của lịch (dd/MM/yyyy). */
+  departureDate: string;
   status: BookingRowStatus;
 }
 
@@ -19,7 +20,7 @@ const BADGE_STYLE: Record<
   { label: string; bg: string; text: string }
 > = {
   pending: { label: 'Chờ duyệt', bg: 'bg-[#FFF7E6]', text: 'text-[#B45309]' },
-  confirmed: { label: 'Đã duyệt', bg: 'bg-[#E8F7EC]', text: 'text-[#2E9E52]' },
+  confirmed: { label: 'Đã xác nhận', bg: 'bg-[#E8F7EC]', text: 'text-[#2E9E52]' },
   rejected: { label: 'Từ chối', bg: 'bg-[#FDEAEA]', text: 'text-[#D6372F]' },
   cancelled: { label: 'Đã hủy', bg: 'bg-[#FDEAEA]', text: 'text-[#D6372F]' },
   completed: { label: 'Hoàn thành', bg: 'bg-[#EAF4FF]', text: 'text-[#1A73C7]' },
@@ -27,7 +28,7 @@ const BADGE_STYLE: Record<
 
 export function RecentBookingsTable({ bookings }: RecentBookingsTableProps) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+    <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs" data-testid="recent-bookings-card">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <svg className="h-5 w-5 text-[#1A73C7]" viewBox="0 0 24 24" fill="currentColor">
@@ -70,17 +71,17 @@ export function RecentBookingsTable({ bookings }: RecentBookingsTableProps) {
               const badge = BADGE_STYLE[row.status];
               return (
                 <tr key={row.code} className="hover:bg-slate-50/70">
-                  <td className="px-3 py-3 font-bold text-[#15355E]">
+                  <td className="whitespace-nowrap px-3 py-3 font-bold text-[#15355E]">
                     {row.code}
                   </td>
-                  <td className="px-3 py-3 font-medium text-[#333333]">
+                  <td className="max-w-[160px] truncate px-3 py-3 font-medium text-[#333333]" title={row.customer}>
                     {row.customer}
                   </td>
-                  <td className="px-3 py-3 text-[#555555]">{row.tourName}</td>
-                  <td className="px-3 py-3 text-[#555555]">{row.date}</td>
+                  <td className="max-w-[220px] truncate px-3 py-3 text-[#555555]" title={row.tourName}>{row.tourName}</td>
+                  <td className="whitespace-nowrap px-3 py-3 text-[#555555]">{row.departureDate}</td>
                   <td className="px-3 py-3">
                     <span
-                      className={`inline-block rounded-full px-2.5 py-0.5 font-semibold ${badge.bg} ${badge.text}`}
+                      className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 font-semibold ${badge.bg} ${badge.text}`}
                     >
                       {badge.label}
                     </span>
@@ -88,7 +89,7 @@ export function RecentBookingsTable({ bookings }: RecentBookingsTableProps) {
                   <td className="px-3 py-3 text-right">
                     <Link
                       href="/admin/bookings"
-                      className="inline-flex items-center gap-1 rounded-full border border-[#1A73C7]/30 bg-[#EAF4FF] px-3 py-1 font-semibold text-[#1A73C7] hover:bg-[#dbeafe]"
+                      className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-[#1A73C7]/30 bg-[#EAF4FF] px-3 py-1 font-semibold text-[#1A73C7] hover:bg-[#dbeafe]"
                     >
                       <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor">
                         <path d="M12 5c-7 0-11 7-11 7s4 7 11 7 11-7 11-7-4-7-11-7Zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8Z" />
