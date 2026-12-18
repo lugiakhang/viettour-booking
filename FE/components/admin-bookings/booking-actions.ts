@@ -1,0 +1,67 @@
+export type BookingStatus = 'pending' | 'confirmed' | 'rejected' | 'cancelled' | 'completed';
+export type BookingNextStatus = Exclude<BookingStatus, 'pending'>;
+
+export interface AdminBookingPassenger {
+  name: string;
+  type: 'adult' | 'child' | 'infant';
+}
+
+export interface AdminBookingItem {
+  id: string;
+  bookingCode: string;
+  tourName: string;
+  bookerName: string;
+  bookerPhone: string;
+  bookerEmail: string;
+  note: string;
+  createdAtLabel: string;
+  departureDate: string;
+  guests: number;
+  infants: number;
+  passengers: AdminBookingPassenger[];
+  totalPrice: number;
+  status: BookingStatus;
+  paymentProofUrl: string | null;
+}
+
+export const STATUS_LABEL: Record<BookingStatus, string> = {
+  pending: 'Chờ duyệt',
+  confirmed: 'Đã xác nhận',
+  completed: 'Hoàn thành',
+  rejected: 'Từ chối',
+  cancelled: 'Đã hủy',
+};
+
+export const PASSENGER_TYPE_LABEL: Record<AdminBookingPassenger['type'], string> = {
+  adult: 'Người lớn',
+  child: 'Trẻ em',
+  infant: 'Em bé',
+};
+
+export interface BookingActionDef {
+  next: BookingNextStatus;
+  label: string;
+  tone: 'success' | 'danger' | 'info' | 'neutral';
+}
+
+/**
+ * Các thao tác được phép theo bảng chuyển trạng thái của BE (BE vẫn là nguồn đúng):
+ * pending -> confirmed/rejected/cancelled, confirmed -> completed/cancelled,
+ * rejected/cancelled/completed không đổi được nữa.
+ * Đơn chờ duyệt hiện Duyệt/Từ chối; khách tự hủy ở trang của khách nên không có nút Hủy ở đây.
+ */
+export function availableActions(status: BookingStatus): BookingActionDef[] {
+  if (status === 'pending') {
+    return [
+      { next: 'confirmed', label: 'Duyệt', tone: 'success' },
+      { next: 'rejected', label: 'Từ chối', tone: 'danger' },
+    ];
+  }
+  if (status === 'confirmed') {
+    return [
+      { next: 'completed', label: 'Hoàn thành', tone: 'info' },
+      { next: 'cancelled', label: 'Hủy đơn', tone: 'neutral' },
+    ];
+  }
+  return [];
+}
