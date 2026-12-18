@@ -17,9 +17,11 @@ const REGION_COLOR: Record<RevenueByRegionPoint['region'], string> = {
 
 interface RegionPieChartSectionProps {
   data: RevenueByRegionPoint[];
+  /** Phạm vi số liệu hiển thị cạnh tiêu đề, ví dụ "toàn thời gian". */
+  subtitle?: string;
 }
 
-export function RegionPieChartSection({ data }: RegionPieChartSectionProps) {
+export function RegionPieChartSection({ data, subtitle = 'trong khoảng đã chọn' }: RegionPieChartSectionProps) {
   const total = data.reduce((sum, d) => sum + d.revenue, 0);
   const radius = 58;
   const circumference = 2 * Math.PI * radius;
@@ -43,7 +45,7 @@ export function RegionPieChartSection({ data }: RegionPieChartSectionProps) {
   );
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+    <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
       <div className="flex items-center gap-2">
         <svg className="h-5 w-5 text-[#1A73C7]" viewBox="0 0 24 24" fill="currentColor">
           <path d="M11 2v9h9a9 9 0 1 1-9-9Zm2 0a9 9 0 0 1 9 9h-9V2Z" />
@@ -51,6 +53,7 @@ export function RegionPieChartSection({ data }: RegionPieChartSectionProps) {
         <h2 className="text-base font-bold text-[#15355E]">
           Tỷ lệ doanh thu theo khu vực
         </h2>
+        <span className="text-[11px] text-[#777777]">({subtitle})</span>
       </div>
 
       {total === 0 ? (
