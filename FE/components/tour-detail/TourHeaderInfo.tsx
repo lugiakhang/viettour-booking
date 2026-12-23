@@ -23,8 +23,8 @@ export function TourHeaderInfo({ tour }: TourHeaderInfoProps) {
   return (
     <div className="mt-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-[#15355E] sm:text-3xl">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-2xl font-bold text-[#15355E] [overflow-wrap:anywhere] sm:text-3xl">
             {tour.name}
           </h1>
           <div className="mt-2 flex flex-wrap items-center gap-3 text-sm text-[#555555]">

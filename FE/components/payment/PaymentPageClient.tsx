@@ -1,10 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { apiFetch, ApiError } from '@/lib/api';
 import { FALLBACK_THUMBNAIL } from '@/lib/tour-adapter';
 import { useAuth } from '@/lib/auth-context';
+import { formatDateVN } from '@/components/admin-bookings/format';
 import type { BookingSummary } from '@/types/booking';
 import { PaymentOrderSummary } from './PaymentOrderSummary';
 import { PaymentQrSection, type PaymentQrBankInfo } from './PaymentQrSection';
@@ -24,6 +26,13 @@ interface ApiBookingDetail {
   details: { id: string }[];
 }
 
+const NON_PENDING_NOTICE: Record<string, string> = {
+  confirmed: 'Đơn này đã được xác nhận. Bạn không cần thanh toán hoặc tải thêm biên lai.',
+  completed: 'Đơn này đã hoàn thành. Bạn không cần thanh toán hoặc tải thêm biên lai.',
+  rejected: 'Đơn này đã bị từ chối nên không thể thanh toán hay tải biên lai.',
+  cancelled: 'Đơn này đã được hủy nên không thể thanh toán hay tải biên lai.',
+};
+
 interface ApiPaymentQr {
   bookingId: string;
   bookingCode: string;
@@ -36,6 +45,7 @@ export function PaymentPageClient({ bookingId }: { bookingId: string }) {
   const { user, isLoading: isAuthLoading } = useAuth();
   const [booking, setBooking] = useState<BookingSummary | null>(null);
   const [qr, setQr] = useState<ApiPaymentQr | null>(null);
+  const [orderStatus, setOrderStatus] = useState<string>('pending');
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -57,7 +67,7 @@ export function PaymentPageClient({ bookingId }: { bookingId: string }) {
           tourId: '',
           tourName: bookingRes.tourSchedule.tour.name,
           bookingCode: bookingRes.bookingCode,
-          departureDate: new Date(bookingRes.tourSchedule.departureDate).toLocaleDateString('vi-VN'),
+          departureDate: formatDateVN(bookingRes.tourSchedule.departureDate),
           guests: bookingRes.details.length,
           totalPrice: Number(bookingRes.totalPrice),
           status: bookingRes.status as BookingSummary['status'],
@@ -71,6 +81,7 @@ export function PaymentPageClient({ bookingId }: { bookingId: string }) {
           transferContent: qrRes.bankInfo.content,
         });
         setQr(qrRes);
+        setOrderStatus(bookingRes.status);
       })
       .catch((err) => {
         if (cancelled) return;
@@ -98,6 +109,8 @@ export function PaymentPageClient({ bookingId }: { bookingId: string }) {
     );
   }
 
+  const isPendingOrder = orderStatus === 'pending';
+
   return (
     <section className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-8 lg:px-12">
       <h1 className="text-xl font-bold text-[#15355E] sm:text-2xl">Thanh toán đơn đặt tour</h1>
@@ -105,12 +118,27 @@ export function PaymentPageClient({ bookingId }: { bookingId: string }) {
         Hoàn tất chuyển khoản và tải ảnh biên lai để nhân viên xác nhận đơn hàng.
       </p>
 
+      {!isPendingOrder && (
+        <div
+          role="status"
+          data-testid="payment-order-closed"
+          className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#FFE2B3] bg-[#FFFBF2] px-4 py-3 text-sm font-semibold text-[#9a6b00]"
+        >
+          <span>{NON_PENDING_NOTICE[orderStatus] ?? 'Đơn này không còn ở trạng thái chờ thanh toán.'}</span>
+          <Link href="/profile/bookings" className="text-[#1A73C7] hover:underline">
+            Xem lịch sử đặt tour
+          </Link>
+        </div>
+      )}
+
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[1fr_1fr] lg:items-start">
         <div className="space-y-6">
           <PaymentOrderSummary booking={booking} />
-          <PaymentUploadProof bookingId={bookingId} />
+          {isPendingOrder && <PaymentUploadProof bookingId={bookingId} />}
         </div>
-        <PaymentQrSection bookingCode={qr.bookingCode} qrDataUrl={qr.qrDataUrl} bankInfo={qr.bankInfo} />
+        {isPendingOrder && (
+          <PaymentQrSection bookingCode={qr.bookingCode} qrDataUrl={qr.qrDataUrl} bankInfo={qr.bankInfo} />
+        )}
       </div>
     </section>
   );

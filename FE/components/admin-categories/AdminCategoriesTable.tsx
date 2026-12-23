@@ -50,9 +50,11 @@ export function AdminCategoriesTable({ categories, onEdit, onDelete, canManage =
           <tbody className="divide-y divide-slate-100">
             {categories.map((cat) => (
               <tr key={cat.id} className="hover:bg-[#F8FBFF]">
-                <td className="px-5 py-3 font-bold text-[#15355E]">{cat.name}</td>
+                <td className="px-5 py-3 font-bold text-[#15355E]">
+                  <div className="min-w-0 max-w-md break-words [overflow-wrap:anywhere]">{cat.name}</div>
+                </td>
                 <td className="px-5 py-3">
-                  <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${REGION_STYLE[cat.region]}`}>
+                  <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold ${REGION_STYLE[cat.region]}`}>
                     {REGION_LABEL[cat.region]}
                   </span>
                 </td>

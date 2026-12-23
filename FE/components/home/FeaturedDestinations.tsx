@@ -1,10 +1,9 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api';
-import { FALLBACK_THUMBNAIL } from '@/lib/tour-adapter';
+import { TourImage } from '@/components/tour-detail/TourImage';
 import type { DestinationItem, Region } from '@/types/tour';
 
 interface ApiCategory {
@@ -28,7 +27,7 @@ export function FeaturedDestinations() {
 
     Promise.all([
       apiFetch<ApiCategory[]>('/categories', { skipAuth: true }),
-      apiFetch<{ items: ApiTourForDestination[] }>('/tours?limit=100', { skipAuth: true }),
+      apiFetch<{ items: ApiTourForDestination[] }>('/tours?limit=100&status=active', { skipAuth: true }),
     ])
       .then(([categories, toursRes]) => {
         if (cancelled) return;
@@ -37,7 +36,7 @@ export function FeaturedDestinations() {
           return {
             id: cat.id,
             name: cat.name,
-            imageUrl: firstTour?.thumbnailUrl || FALLBACK_THUMBNAIL,
+            imageUrl: firstTour?.thumbnailUrl ?? '',
             region: cat.region,
           };
         });
@@ -101,11 +100,10 @@ export function FeaturedDestinations() {
               href={`/tours?region=${dest.region}`}
               className="group relative h-40 overflow-hidden rounded-xl shadow-sm sm:h-44"
             >
-              <Image
+              <TourImage
                 src={dest.imageUrl}
                 alt={dest.name}
                 fill
-                unoptimized
                 sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
                 className="object-cover transition-transform duration-300 group-hover:scale-105"
               />

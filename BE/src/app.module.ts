@@ -40,7 +40,12 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     // Giới hạn chung rộng rãi cho toàn bộ API (chỉ để chặn spam/DoS thô, không ảnh
     // hưởng duyệt web bình thường) — @Throttle riêng ở /auth/login mới là giới hạn
     // bảo mật thật sự nghiêm ngặt (5 lần/phút), không phụ thuộc vào số này.
-    ThrottlerModule.forRoot([{ ttl: 60000, limit: 300 }]),
+    ThrottlerModule.forRoot({
+      throttlers: [{ ttl: 60000, limit: 300 }],
+      // Thông báo hiển thị thẳng cho người dùng nên phải là tiếng Việt (mặc định là
+      // "ThrottlerException: Too Many Requests").
+      errorMessage: 'Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút',
+    }),
     TypeOrmModule.forRoot({
       type: 'postgres',
       host: process.env.DB_HOST,

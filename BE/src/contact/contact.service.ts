@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ContactMessage } from '../entities/contact-message.entity.js';
 import { CreateContactMessageDto } from './dto/create-contact-message.dto.js';
+import { ListContactMessagesQueryDto } from './dto/list-contact-messages-query.dto.js';
 
 @Injectable()
 export class ContactService {
@@ -16,8 +17,25 @@ export class ContactService {
     return this.contactMessageRepository.save(entity);
   }
 
-  findAll() {
-    return this.contactMessageRepository.find({ order: { createdAt: 'DESC' } });
+  async findAll(query: ListContactMessagesQueryDto = {}) {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    const [items, total] = await this.contactMessageRepository.findAndCount({
+      order: { createdAt: 'DESC', id: 'DESC' },
+      skip: (page - 1) * limit,
+      take: limit,
+    });
+    const unreadCount = await this.contactMessageRepository.count({ where: { isRead: false } });
+    return {
+      items,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+        unreadCount,
+      },
+    };
   }
 
   async markAsRead(id: string) {
