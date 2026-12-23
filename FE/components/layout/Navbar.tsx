@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { useAuth } from '@/lib/auth-context';
+import { BrandLogo } from '@/components/layout/BrandLogo';
 
 const NAV_LINK_ACTIVE = 'border-b-2 border-[#F97316] pb-1 font-semibold text-[#15355E]';
 const NAV_LINK_IDLE = 'pb-1 transition-colors hover:text-[#F97316]';
@@ -46,18 +47,7 @@ function NavbarView({ pathname }: { pathname: string | null }) {
     <header className="sticky top-0 z-40 border-b border-slate-100 bg-white/95 backdrop-blur">
       <div className="mx-auto flex h-16 w-full max-w-[1440px] items-center justify-between px-4 sm:px-8 lg:px-12">
         <Link href="/" className="flex items-center gap-2">
-          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#15355E] text-white">
-            <svg
-              className="h-5 w-5 text-[#F97316]"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-            >
-              <path d="M22 2 11 13" />
-              <path d="M22 2 15 22l-4-9-9-4 20-7Z" />
-            </svg>
-          </span>
+          <BrandLogo size={52} />
           <span className="text-2xl font-bold tracking-tight">
             <span className="text-[#15355E]">Viet</span>
             <span className="text-[#F97316]">Tour</span>

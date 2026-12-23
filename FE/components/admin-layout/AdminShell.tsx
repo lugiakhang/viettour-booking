@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuth, type AuthUser } from '@/lib/auth-context';
 import { apiFetch } from '@/lib/api';
+import { BrandLogo } from '@/components/layout/BrandLogo';
 
 /** Sự kiện do trang quản lý đơn phát sau mỗi lần đổi trạng thái đơn thành công. */
 const BOOKINGS_CHANGED_EVENT = 'viettour:bookings-changed';
@@ -178,9 +179,10 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const refreshPendingCount = useCallback(() => {
     if (!user) return;
     const requestId = ++pendingRequestId.current;
-    apiFetch<unknown[]>('/bookings?status=pending')
+    // Chỉ cần tổng số đơn chờ duyệt: lấy 1 đơn và đọc meta.total thay vì tải cả danh sách.
+    apiFetch<{ meta: { total: number } }>('/bookings?status=pending&limit=1')
       .then((res) => {
-        if (requestId === pendingRequestId.current) setPendingCount(res.length);
+        if (requestId === pendingRequestId.current) setPendingCount(res.meta.total);
       })
       .catch(() => {
         // Lỗi mạng thoáng qua: giữ nguyên số đang hiển thị thay vì nhảy về 0.
@@ -229,18 +231,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
       >
         <div className="border-b border-white/10 px-5 py-5">
           <Link href="/admin" className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10">
-              <svg
-                className="h-5 w-5 text-[#F97316]"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-              >
-                <path d="M22 2 11 13" />
-                <path d="M22 2 15 22l-4-9-9-4 20-7Z" />
-              </svg>
-            </span>
+            <BrandLogo size={48} onDark />
             <div>
               <span className="block text-xl font-bold leading-none">
                 Viet<span className="text-[#F97316]">Tour</span>
