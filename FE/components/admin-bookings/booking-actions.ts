@@ -1,5 +1,6 @@
 export type BookingStatus = 'pending' | 'confirmed' | 'rejected' | 'cancelled' | 'completed';
 export type BookingNextStatus = Exclude<BookingStatus, 'pending'>;
+export type ProofReviewStatus = 'pending' | 'approved' | 'rejected';
 
 export interface AdminBookingPassenger {
   name: string;
@@ -22,7 +23,21 @@ export interface AdminBookingItem {
   totalPrice: number;
   status: BookingStatus;
   paymentProofUrl: string | null;
+  paymentProofId: string | null;
+  paymentProofStatus: ProofReviewStatus | null;
 }
+
+export const PROOF_STATUS_LABEL: Record<ProofReviewStatus, string> = {
+  pending: 'Chờ kiểm tra',
+  approved: 'Hợp lệ',
+  rejected: 'Không hợp lệ',
+};
+
+export const PROOF_STATUS_STYLE: Record<ProofReviewStatus, string> = {
+  pending: 'bg-[#FFF3E0] text-[#B45309]',
+  approved: 'bg-[#E8F7EC] text-[#2E9E52]',
+  rejected: 'bg-[#FDEAEA] text-[#D6372F]',
+};
 
 export const STATUS_LABEL: Record<BookingStatus, string> = {
   pending: 'Chờ duyệt',

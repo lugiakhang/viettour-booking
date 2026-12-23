@@ -76,6 +76,11 @@ describe('Đơn đặt tour (e2e)', () => {
   const patchStatus = (bookingId: string, status: string) =>
     asAdmin(http().patch(`/bookings/${bookingId}/status`).send({ status }));
 
+  const upload = (bookingId: string) =>
+    asCustomer(
+      http().post(`/bookings/${bookingId}/payment-proof`).attach('file', PNG_1PX, 'FIX-A-proof.png'),
+    );
+
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
@@ -251,13 +256,11 @@ describe('Đơn đặt tour (e2e)', () => {
     it('duyệt biên lai (approved) trên đơn không còn chờ duyệt trả 400', async () => {
       const scheduleId = await createSchedule(addDays(vnToday(), 10), 20);
       const bookingId = await createBooking(scheduleId, 1);
-      const upload = await asCustomer(
-        http().post(`/bookings/${bookingId}/payment-proof`).attach('file', PNG_1PX, 'FIX-A-proof.png'),
-      );
-      expect(upload.status).toBe(201);
+      const uploaded = await upload(bookingId);
+      expect(uploaded.status).toBe(201);
       await patchStatus(bookingId, 'rejected').expect(200);
 
-      const proofId = upload.body.id as string;
+      const proofId = uploaded.body.id as string;
       const review = await asAdmin(
         http().patch(`/payment-proofs/${proofId}/review`).send({ reviewStatus: 'approved' }),
       );
@@ -331,11 +334,6 @@ describe('Đơn đặt tour (e2e)', () => {
   });
 
   describe('Biên lai thanh toán', () => {
-    const upload = (bookingId: string) =>
-      asCustomer(
-        http().post(`/bookings/${bookingId}/payment-proof`).attach('file', PNG_1PX, 'FIX-A-proof.png'),
-      );
-
     it('đơn đang chờ duyệt: khách tải lên và ghi đè biên lai được', async () => {
       const scheduleId = await createSchedule(addDays(vnToday(), 10), 20);
       const bookingId = await createBooking(scheduleId, 1);
@@ -401,7 +399,7 @@ describe('Đơn đặt tour (e2e)', () => {
 
       const res = await asAdmin(http().get('/bookings').query({ from: '2026-12-01', to: '2026-12-01', tourId }));
       expect(res.status).toBe(200);
-      const found = new Set((res.body as { id: string }[]).map((b) => b.id));
+      const found = new Set((res.body.items as { id: string }[]).map((b) => b.id));
       expect(found.has(ids.vn0030)).toBe(true);
       expect(found.has(ids.vn2330)).toBe(true);
       expect(found.has(ids.prevDay)).toBe(false);
@@ -417,6 +415,129 @@ describe('Đơn đặt tour (e2e)', () => {
     it('ngày không đúng định dạng trả 400', async () => {
       const res = await asAdmin(http().get('/bookings').query({ from: '01/12/2026' }));
       expect(res.status).toBe(400);
+    });
+  });
+
+  describe('Phân trang và tìm kiếm danh sách đơn (staff/admin)', () => {
+    it('trả {items, meta}; limit/page cắt đúng trang, đơn mới nhất trước, không trùng giữa các trang', async () => {
+      const scheduleId = await createSchedule(addDays(vnToday(), 15), 0, 100);
+      const ids: string[] = [];
+      for (let i = 0; i < 5; i++) ids.push(await createBooking(scheduleId, 1));
+
+      const page1 = await asAdmin(http().get('/bookings').query({ tourId, limit: 2, page: 1 }));
+      expect(page1.status).toBe(200);
+      expect(page1.body.meta.limit).toBe(2);
+      expect(page1.body.meta.page).toBe(1);
+      expect(page1.body.meta.total).toBeGreaterThanOrEqual(5);
+      expect(page1.body.meta.totalPages).toBe(Math.ceil(page1.body.meta.total / 2));
+      expect(page1.body.items).toHaveLength(2);
+      // Mỗi đơn vẫn kèm đủ hành khách (phân trang không được cắt mất quan hệ 1-nhiều).
+      expect(page1.body.items[0].details.length).toBeGreaterThan(0);
+
+      const page2 = await asAdmin(http().get('/bookings').query({ tourId, limit: 2, page: 2 }));
+      expect(page2.status).toBe(200);
+      const p1 = (page1.body.items as { id: string }[]).map((b) => b.id);
+      const p2 = new Set((page2.body.items as { id: string }[]).map((b) => b.id));
+      expect(p1.filter((id) => p2.has(id))).toEqual([]);
+      // Đơn tạo sau cùng nằm đầu trang 1.
+      expect(p1[0]).toBe(ids[4]);
+    });
+
+    it('không truyền page/limit thì mặc định trang 1, 10 đơn/trang', async () => {
+      const res = await asAdmin(http().get('/bookings'));
+      expect(res.status).toBe(200);
+      expect(res.body.meta.page).toBe(1);
+      expect(res.body.meta.limit).toBe(10);
+      expect(res.body.items.length).toBeLessThanOrEqual(10);
+    });
+
+    it('limit quá 100 hoặc page < 1 trả 400', async () => {
+      expect((await asAdmin(http().get('/bookings').query({ limit: 101 }))).status).toBe(400);
+      expect((await asAdmin(http().get('/bookings').query({ page: 0 }))).status).toBe(400);
+    });
+
+    it('lọc status + đếm qua meta.total (chuông đơn chờ duyệt dùng cách này)', async () => {
+      const scheduleId = await createSchedule(addDays(vnToday(), 15), 0, 100);
+      const confirmedId = await createBooking(scheduleId, 1);
+      await patchStatus(confirmedId, 'confirmed').expect(200);
+      const res = await asAdmin(http().get('/bookings').query({ tourId, status: 'confirmed', limit: 1 }));
+      expect(res.status).toBe(200);
+      expect(res.body.meta.total).toBeGreaterThanOrEqual(1);
+      expect((res.body.items as { status: string }[]).every((b) => b.status === 'confirmed')).toBe(true);
+    });
+
+    it('search tìm theo mã đơn (không phân biệt hoa thường)', async () => {
+      const scheduleId = await createSchedule(addDays(vnToday(), 15), 0, 100);
+      const bookingId = await createBooking(scheduleId, 1);
+      const rows = await dataSource.query(`SELECT "bookingCode" FROM bookings WHERE id=$1`, [bookingId]);
+      const code = rows[0].bookingCode as string;
+      const res = await asAdmin(http().get('/bookings').query({ search: code.toLowerCase() }));
+      expect(res.status).toBe(200);
+      expect((res.body.items as { id: string }[]).map((b) => b.id)).toEqual([bookingId]);
+    });
+  });
+
+  describe('Duyệt / từ chối biên lai (FR-23)', () => {
+    const review = (proofId: string, reviewStatus: string) =>
+      asAdmin(http().patch(`/payment-proofs/${proofId}/review`).send({ reviewStatus }));
+
+    it('biên lai hợp lệ: biên lai approved và đơn chuyển sang confirmed, chỗ giữ nguyên', async () => {
+      const scheduleId = await createSchedule(addDays(vnToday(), 10), 20);
+      const bookingId = await createBooking(scheduleId, 2);
+      const proof = await upload(bookingId);
+      const res = await review(proof.body.id as string, 'approved');
+      expect(res.status).toBe(200);
+      expect(res.body.reviewStatus).toBe('approved');
+      const rows = await dataSource.query(`SELECT status FROM bookings WHERE id=$1`, [bookingId]);
+      expect(rows[0].status).toBe('confirmed');
+      expect(await bookedSeatsOf(scheduleId)).toBe(22);
+    });
+
+    it('biên lai không hợp lệ: đơn vẫn chờ duyệt, khách tải lại được và biên lai về pending', async () => {
+      const scheduleId = await createSchedule(addDays(vnToday(), 10), 20);
+      const bookingId = await createBooking(scheduleId, 1);
+      const proof = await upload(bookingId);
+      const res = await review(proof.body.id as string, 'rejected');
+      expect(res.status).toBe(200);
+      expect(res.body.reviewStatus).toBe('rejected');
+      const rows = await dataSource.query(`SELECT status FROM bookings WHERE id=$1`, [bookingId]);
+      expect(rows[0].status).toBe('pending');
+
+      // Khách thấy trạng thái biên lai trong lịch sử đơn của mình.
+      const mine = await asCustomer(http().get('/bookings/me'));
+      const item = (mine.body as { id: string; paymentProof: { reviewStatus: string } | null }[]).find(
+        (b) => b.id === bookingId,
+      );
+      expect(item?.paymentProof?.reviewStatus).toBe('rejected');
+
+      const again = await upload(bookingId);
+      expect(again.status).toBe(201);
+      expect(again.body.reviewStatus).toBe('pending');
+    });
+
+    it('từ chối biên lai của đơn không còn chờ duyệt trả 400, biên lai giữ nguyên', async () => {
+      const scheduleId = await createSchedule(addDays(vnToday(), 10), 20);
+      const bookingId = await createBooking(scheduleId, 1);
+      const proof = await upload(bookingId);
+      await patchStatus(bookingId, 'rejected').expect(200);
+      const res = await review(proof.body.id as string, 'rejected');
+      expect(res.status).toBe(400);
+      expect(res.body.message).toMatch(/[ăâêôơưđ]/i);
+      const rows = await dataSource.query(`SELECT "reviewStatus" FROM payment_proofs WHERE id=$1`, [
+        proof.body.id,
+      ]);
+      expect(rows[0].reviewStatus).toBe('pending');
+    });
+
+    it('duyệt thẳng đơn (PATCH status confirmed) cũng đánh dấu biên lai đang chờ là approved', async () => {
+      const scheduleId = await createSchedule(addDays(vnToday(), 10), 20);
+      const bookingId = await createBooking(scheduleId, 1);
+      const proof = await upload(bookingId);
+      await patchStatus(bookingId, 'confirmed').expect(200);
+      const rows = await dataSource.query(`SELECT "reviewStatus" FROM payment_proofs WHERE id=$1`, [
+        proof.body.id,
+      ]);
+      expect(rows[0].reviewStatus).toBe('approved');
     });
   });
 });

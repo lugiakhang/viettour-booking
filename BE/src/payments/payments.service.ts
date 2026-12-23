@@ -127,8 +127,8 @@ export class PaymentsService {
         throw new NotFoundException('Biên lai thanh toán không tồn tại');
       }
 
-      if (dto.reviewStatus === ReviewStatus.APPROVED && proof.booking) {
-        // Duyệt biên lai = xác nhận đơn, nên áp cùng bảng chuyển trạng thái và khóa dòng đơn.
+      if (proof.booking) {
+        // Khóa dòng đơn để duyệt/từ chối biên lai không chen ngang việc đổi trạng thái đơn.
         const lockedBooking = await manager
           .getRepository(Booking)
           .createQueryBuilder('booking')
@@ -138,7 +138,15 @@ export class PaymentsService {
         if (!lockedBooking) {
           throw new NotFoundException('Đơn đặt tour không tồn tại');
         }
-        assertTransition(lockedBooking.status, BookingStatus.CONFIRMED);
+        if (dto.reviewStatus === ReviewStatus.APPROVED) {
+          // Duyệt biên lai = xác nhận đơn, nên áp cùng bảng chuyển trạng thái.
+          assertTransition(lockedBooking.status, BookingStatus.CONFIRMED);
+        } else if (lockedBooking.status !== BookingStatus.PENDING) {
+          // Biên lai không hợp lệ chỉ có nghĩa khi đơn còn chờ duyệt (khách còn tải lại được).
+          throw new BadRequestException(
+            `Đơn đang ở trạng thái "${BOOKING_STATUS_LABEL[lockedBooking.status]}", chỉ đơn đang chờ duyệt mới đánh dấu biên lai không hợp lệ được`,
+          );
+        }
         proof.booking = lockedBooking;
       }
 

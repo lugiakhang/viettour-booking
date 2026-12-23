@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import {
   availableActions,
+  PROOF_STATUS_LABEL,
+  PROOF_STATUS_STYLE,
   STATUS_LABEL,
   type AdminBookingItem,
   type BookingNextStatus,
@@ -138,7 +140,17 @@ export function AdminBookingsTable({
                   </td>
                   <td className="px-3 py-3">
                     {item.paymentProofUrl ? (
-                      <ProofThumb url={item.paymentProofUrl} onClick={() => onViewDetail(item)} />
+                      <div className="flex flex-col items-start gap-1">
+                        <ProofThumb url={item.paymentProofUrl} onClick={() => onViewDetail(item)} />
+                        {item.paymentProofStatus && (
+                          <span
+                            data-testid="proof-status"
+                            className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-bold ${PROOF_STATUS_STYLE[item.paymentProofStatus]}`}
+                          >
+                            {PROOF_STATUS_LABEL[item.paymentProofStatus]}
+                          </span>
+                        )}
+                      </div>
                     ) : (
                       <span className="whitespace-nowrap text-[11px] text-[#777777]">Chưa có</span>
                     )}

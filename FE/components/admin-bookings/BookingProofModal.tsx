@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import {
   availableActions,
   PASSENGER_TYPE_LABEL,
+  PROOF_STATUS_LABEL,
+  PROOF_STATUS_STYLE,
   STATUS_LABEL,
   type AdminBookingItem,
   type BookingNextStatus,
@@ -11,18 +13,30 @@ import {
 import { ACTION_STYLE } from './AdminBookingsTable';
 
 interface BookingProofModalProps {
-  booking: AdminBookingItem;
-  pendingId: string | null;
-  onClose: () => void;
-  onAction: (booking: AdminBookingItem, next: BookingNextStatus) => void;
+  readonly booking: AdminBookingItem;
+  readonly pendingId: string | null;
+  readonly onClose: () => void;
+  readonly onAction: (booking: AdminBookingItem, next: BookingNextStatus) => void;
+  readonly onRejectProof: (booking: AdminBookingItem) => void;
 }
 
 const formatPrice = (price: number) => `${price.toLocaleString('vi-VN')}đ`;
 
-export function BookingProofModal({ booking, pendingId, onClose, onAction }: BookingProofModalProps) {
+export function BookingProofModal({
+  booking,
+  pendingId,
+  onClose,
+  onAction,
+  onRejectProof,
+}: BookingProofModalProps) {
   const [imageBroken, setImageBroken] = useState(false);
   const isPending = pendingId === booking.id;
   const actions = availableActions(booking.status);
+  // FR-23: biên lai đang chờ kiểm tra của đơn chờ duyệt thì nhân viên đánh dấu được hợp lệ / không hợp lệ.
+  const proofReviewable = booking.status === 'pending' && booking.paymentProofStatus === 'pending';
+  const confirmLabel = proofReviewable ? 'Biên lai hợp lệ — duyệt đơn' : 'Duyệt đơn';
+  const labelOf = (action: { next: BookingNextStatus; label: string }) =>
+    action.next === 'confirmed' ? confirmLabel : action.label;
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -96,6 +110,21 @@ export function BookingProofModal({ booking, pendingId, onClose, onAction }: Boo
             </div>
           )}
 
+          {booking.paymentProofStatus && (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="text-[#777777]">Trạng thái biên lai:</span>
+              <span
+                data-testid="modal-proof-status"
+                className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${PROOF_STATUS_STYLE[booking.paymentProofStatus]}`}
+              >
+                {PROOF_STATUS_LABEL[booking.paymentProofStatus]}
+              </span>
+              {booking.paymentProofStatus === 'rejected' && booking.status === 'pending' && (
+                <span className="text-[11px] text-[#777777]">— đang chờ khách tải lại biên lai khác</span>
+              )}
+            </div>
+          )}
+
           <div className="grid grid-cols-2 gap-3 text-xs">
             <div className="min-w-0">
               <p className="text-[#777777]">Người đặt</p>
@@ -156,19 +185,32 @@ export function BookingProofModal({ booking, pendingId, onClose, onAction }: Boo
           )}
 
           {actions.length > 0 && (
-            <div className="flex items-center gap-3 border-t border-slate-100 pt-4">
-              {actions.map((action) => (
+            <div className="space-y-2 border-t border-slate-100 pt-4">
+              <div className="flex items-center gap-3">
+                {actions.map((action) => (
+                  <button
+                    key={action.next}
+                    type="button"
+                    data-action={action.next}
+                    disabled={isPending}
+                    onClick={() => onAction(booking, action.next)}
+                    className={`flex-1 rounded-xl py-2.5 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-50 ${ACTION_STYLE[action.tone]}`}
+                  >
+                    {isPending ? 'Đang xử lý...' : labelOf(action)}
+                  </button>
+                ))}
+              </div>
+              {proofReviewable && (
                 <button
-                  key={action.next}
                   type="button"
-                  data-action={action.next}
+                  data-action="reject-proof"
                   disabled={isPending}
-                  onClick={() => onAction(booking, action.next)}
-                  className={`flex-1 rounded-xl py-2.5 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-50 ${ACTION_STYLE[action.tone]}`}
+                  onClick={() => onRejectProof(booking)}
+                  className={`w-full rounded-xl py-2.5 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-50 ${ACTION_STYLE.neutral}`}
                 >
-                  {isPending ? 'Đang xử lý...' : action.label === 'Duyệt' ? 'Duyệt đơn' : action.label}
+                  {isPending ? 'Đang xử lý...' : 'Biên lai không hợp lệ (yêu cầu khách tải lại)'}
                 </button>
-              ))}
+              )}
             </div>
           )}
         </div>

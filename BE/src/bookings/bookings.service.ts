@@ -5,10 +5,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { Brackets, DataSource, Repository } from 'typeorm';
 import { randomBytes } from 'node:crypto';
 import { Booking, BookingStatus } from '../entities/booking.entity.js';
 import { BookingDetail, PassengerType } from '../entities/booking-detail.entity.js';
+import { PaymentProof, ReviewStatus } from '../entities/payment-proof.entity.js';
 import { TourSchedule } from '../entities/tour-schedule.entity.js';
 import { TourStatus } from '../entities/tour.entity.js';
 import { User, UserRole } from '../entities/user.entity.js';
@@ -115,7 +116,9 @@ export class BookingsService {
     });
   }
 
-  findAll(query: QueryBookingDto) {
+  async findAll(query: QueryBookingDto) {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 10;
     const qb = this.bookingRepository
       .createQueryBuilder('booking')
       .leftJoinAndSelect('booking.user', 'user')
@@ -140,8 +143,26 @@ export class BookingsService {
     if (range.to) {
       qb.andWhere('booking.createdAt <= :to', { to: range.to });
     }
+    const search = query.search?.trim();
+    if (search) {
+      qb.andWhere(
+        new Brackets((w) => {
+          w.where('booking.bookingCode ILIKE :search')
+            .orWhere('user.fullName ILIKE :search')
+            .orWhere('tour.name ILIKE :search');
+        }),
+        { search: `%${search.replace(/[\\%_]/g, String.raw`\$&`)}%` },
+      );
+    }
 
-    return qb.orderBy('booking.createdAt', 'DESC').getMany();
+    // skip/take (không phải offset/limit) để TypeORM phân trang theo đơn, không bị cắt mất hành khách.
+    const [items, total] = await qb
+      .orderBy('booking.createdAt', 'DESC')
+      .addOrderBy('booking.id', 'DESC')
+      .skip((page - 1) * limit)
+      .take(limit)
+      .getManyAndCount();
+    return { items, meta: { total, page, limit, totalPages: Math.ceil(total / limit) } };
   }
 
   async findOne(id: string, user: { id: string; role: UserRole }) {
@@ -168,8 +189,10 @@ export class BookingsService {
    * đọc trạng thái nên hai request song song xếp hàng: request sau thấy trạng thái mới và bị
    * từ chối theo bảng chuyển trạng thái, nhờ đó chỗ chỉ được hoàn/giữ đúng một lần.
    * `ownerId` (khách tự hủy) chỉ cho phép đổi đơn của chính mình.
+   * `reviewerId` (nhân viên duyệt): duyệt đơn có biên lai đang chờ kiểm tra thì biên lai cũng được
+   * đánh dấu hợp lệ, để trạng thái biên lai không lệch với trạng thái đơn.
    */
-  async updateStatus(id: string, dto: UpdateBookingStatusDto, ownerId?: string) {
+  async updateStatus(id: string, dto: UpdateBookingStatusDto, ownerId?: string, reviewerId?: string) {
     return this.dataSource.transaction(async (manager) => {
       const bookingRepo = manager.getRepository(Booking);
       // Khóa FOR UPDATE không đi kèm outer join, nên đọc riêng dòng đơn rồi mới lấy quan hệ.
@@ -183,7 +206,7 @@ export class BookingsService {
       }
       const booking = await bookingRepo.findOne({
         where: { id },
-        relations: { user: true, tourSchedule: true, details: true },
+        relations: { user: true, tourSchedule: true, details: true, paymentProof: true },
       });
       if (!booking) {
         throw new NotFoundException('Đơn đặt tour không tồn tại');
@@ -211,6 +234,17 @@ export class BookingsService {
           schedule.bookedSeats = Math.max(0, schedule.bookedSeats - seatsToRelease);
           await manager.getRepository(TourSchedule).save(schedule);
         }
+      }
+
+      if (
+        dto.status === BookingStatus.CONFIRMED &&
+        booking.paymentProof?.reviewStatus === ReviewStatus.PENDING
+      ) {
+        await manager.getRepository(PaymentProof).update(booking.paymentProof.id, {
+          reviewStatus: ReviewStatus.APPROVED,
+          reviewedBy: reviewerId ? ({ id: reviewerId } as User) : null,
+          reviewedAt: new Date(),
+        });
       }
 
       booking.status = dto.status;

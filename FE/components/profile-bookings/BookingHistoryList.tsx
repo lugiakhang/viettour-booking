@@ -32,7 +32,16 @@ interface ApiMyBooking {
     tour: { id: string; name: string; thumbnailUrl: string | null };
   };
   details: { id: string }[];
+  paymentProof: { reviewStatus: 'pending' | 'approved' | 'rejected' } | null;
 }
+
+/** Ghi chú dưới nhãn trạng thái cho đơn chờ duyệt, theo tình trạng biên lai (FR-23). */
+const pendingNote = (proof: ApiMyBooking['paymentProof']): string => {
+  if (!proof) return 'Chưa gửi biên lai — bấm "Thanh toán ngay" để chuyển khoản và tải biên lai.';
+  if (proof.reviewStatus === 'rejected')
+    return 'Biên lai không hợp lệ — vui lòng bấm "Thanh toán ngay" và tải lại ảnh biên lai khác.';
+  return 'Đã gửi biên lai, đang chờ nhân viên kiểm tra.';
+};
 
 const STATUS_BADGE: Record<
   OrderStatus,
@@ -91,6 +100,7 @@ export function BookingHistoryList() {
       guests: b.details.length,
       totalPrice: Number(b.totalPrice),
       status: b.status,
+      statusNote: b.status === 'pending' ? pendingNote(b.paymentProof) : undefined,
       thumbnailUrl: b.tourSchedule.tour.thumbnailUrl || FALLBACK_THUMBNAIL,
     }));
 
@@ -280,7 +290,7 @@ export function BookingHistoryList() {
                   <span>{badge.label}</span>
                 </span>
                 {booking.statusNote && (
-                  <p className="mt-1 text-[11px] text-[#777777]">
+                  <p data-testid="booking-status-note" className="mt-1 max-w-[220px] text-[11px] text-[#777777]">
                     {booking.statusNote}
                   </p>
                 )}
