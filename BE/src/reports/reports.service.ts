@@ -77,6 +77,7 @@ export class ReportsService {
       .innerJoin('schedule.tour', 'tour')
       .select('tour.id', 'tourId')
       .addSelect('tour.name', 'tourName')
+      .addSelect('tour.thumbnailUrl', 'thumbnailUrl')
       .addSelect('COUNT(booking.id)', 'bookingCount')
       .addSelect('COALESCE(SUM(booking.totalPrice), 0)', 'revenue')
       .where('booking.status IN (:...statuses)', { statuses: REVENUE_STATUSES });
@@ -84,16 +85,24 @@ export class ReportsService {
     const rows = await qb
       .groupBy('tour.id')
       .addGroupBy('tour.name')
+      .addGroupBy('tour.thumbnailUrl')
       // Hòa số đơn thì tour có doanh thu cao hơn đứng trước (thứ tự ổn định).
       .orderBy('"bookingCount"', 'DESC')
       .addOrderBy('"revenue"', 'DESC')
       .addOrderBy('tour.name', 'ASC')
       .limit(10)
-      .getRawMany<{ tourId: string; tourName: string; bookingCount: string; revenue: string }>();
+      .getRawMany<{
+        tourId: string;
+        tourName: string;
+        thumbnailUrl: string | null;
+        bookingCount: string;
+        revenue: string;
+      }>();
 
     return rows.map((row) => ({
       tourId: row.tourId,
       tourName: row.tourName,
+      thumbnailUrl: row.thumbnailUrl,
       bookingCount: Number(row.bookingCount),
       revenue: Number(row.revenue),
     }));

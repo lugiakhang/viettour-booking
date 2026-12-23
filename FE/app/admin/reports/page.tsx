@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { resolveImageSrc } from '@/lib/tour-adapter';
 import { apiFetch, ApiError, getAuthToken } from '@/lib/api';
 import { ReportFiltersBar } from '@/components/admin-reports/ReportFiltersBar';
 import { ReportSummaryCards } from '@/components/admin-reports/ReportSummaryCards';
@@ -22,11 +23,9 @@ interface StatusCountResponse {
 interface TopTourResponse {
   tourId: string;
   tourName: string;
+  thumbnailUrl: string | null;
   bookingCount: number;
 }
-
-const PLACEHOLDER_THUMB =
-  'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=200&q=80';
 
 /** Kiểm tra khoảng ngày người dùng chọn; trả về lời nhắc tiếng Việt nếu chưa hợp lệ. */
 function validateRange(from: string, to: string): string | null {
@@ -82,7 +81,7 @@ export default function AdminReportsPage() {
             rank: idx + 1,
             name: t.tourName,
             bookingCount: t.bookingCount,
-            imageUrl: PLACEHOLDER_THUMB,
+            imageUrl: resolveImageSrc(t.thumbnailUrl),
           })),
         );
         setError(null);

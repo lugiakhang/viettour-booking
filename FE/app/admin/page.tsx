@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { resolveImageSrc } from '@/lib/tour-adapter';
 import { apiFetch, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { DashboardStatsCards } from '@/components/admin-dashboard/DashboardStatsCards';
@@ -25,6 +26,7 @@ interface StatusCountResponse {
 interface TopTourResponse {
   tourId: string;
   tourName: string;
+  thumbnailUrl: string | null;
   bookingCount: number;
 }
 interface BookingApiResponse {
@@ -34,9 +36,6 @@ interface BookingApiResponse {
   user: { fullName: string } | null;
   tourSchedule: { departureDate: string; tour: { name: string } } | null;
 }
-
-const PLACEHOLDER_THUMB =
-  'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=200&q=80';
 
 const RANGE_OPTIONS: RevenueRangeOption[] = [
   { days: 7, label: '7 ngày' },
@@ -80,11 +79,11 @@ export default function AdminDashboardPage() {
     let cancelled = false;
     (async () => {
       try {
-        const bookingsRes = await apiFetch<BookingApiResponse[]>('/bookings');
-        const sorted = [...bookingsRes].sort(
-          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+        // API trả đơn mới nhất trước, có phân trang: chỉ lấy 5 đơn gần nhất, tổng số đọc ở meta.total.
+        const bookingsRes = await apiFetch<{ items: BookingApiResponse[]; meta: { total: number } }>(
+          '/bookings?limit=5',
         );
-        const recent = sorted.slice(0, 5).map((b) => ({
+        const recent = bookingsRes.items.map((b) => ({
           code: b.bookingCode,
           customer: b.user?.fullName ?? '—',
           tourName: b.tourSchedule?.tour.name ?? '—',
@@ -92,10 +91,11 @@ export default function AdminDashboardPage() {
           status: b.status,
         }));
         if (!isAdmin) {
+          const pendingRes = await apiFetch<{ meta: { total: number } }>('/bookings?status=pending&limit=1');
           if (cancelled) return;
           setRecentBookings(recent);
-          setPendingCount(bookingsRes.filter((b) => b.status === 'pending').length);
-          setAllBookingsCount(bookingsRes.length);
+          setPendingCount(pendingRes.meta.total);
+          setAllBookingsCount(bookingsRes.meta.total);
           setError(null);
           return;
         }
@@ -116,7 +116,7 @@ export default function AdminDashboardPage() {
             rank: idx + 1,
             name: t.tourName,
             bookingCount: t.bookingCount,
-            imageUrl: PLACEHOLDER_THUMB,
+            imageUrl: resolveImageSrc(t.thumbnailUrl),
           })),
         );
         setError(null);

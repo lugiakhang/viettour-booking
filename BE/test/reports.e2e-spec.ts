@@ -122,6 +122,10 @@ describe('Reports — lọc & gom theo ngày giờ VN (e2e)', () => {
     expect(res.body[0].tourName).toMatch(/^Vịnh Hạ Long/);
     expect(res.body[0].bookingCount).toBe(2);
     expect(res.body[0].revenue).toBe(3_000_000);
+    const [tour] = await dataSource.query('SELECT "thumbnailUrl" FROM tours WHERE id = $1', [
+      res.body[0].tourId,
+    ]);
+    expect(res.body[0].thumbnailUrl).toBe(tour.thumbnailUrl);
 
     const other = await get('/reports/top-tours?from=2026-11-30&to=2026-11-30').expect(200);
     expect(other.body).toHaveLength(1);

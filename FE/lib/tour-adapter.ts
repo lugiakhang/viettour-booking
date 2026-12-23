@@ -166,8 +166,11 @@ export function mapApiTourToTourDetail(api: ApiTourDetail): TourDetail {
     };
   });
 
-  const gallery = [...new Set((api.images ?? []).map((img) => resolveImageSrc(img.imageUrl)))];
-  if (gallery.length === 0) gallery.push(resolveImageSrc(api.thumbnailUrl));
+  // Ảnh đại diện của tour luôn đứng đầu; bỏ ảnh trùng (so theo đường dẫn, không tính tham số kích thước).
+  const gallery = [api.thumbnailUrl, ...(api.images ?? []).map((img) => img.imageUrl)]
+    .filter((url, i, all) => url && all.findIndex((u) => u?.split('?')[0] === url.split('?')[0]) === i)
+    .map((url) => resolveImageSrc(url));
+  if (gallery.length === 0) gallery.push(resolveImageSrc(null));
 
   return {
     ...mapApiTourToTour(api),

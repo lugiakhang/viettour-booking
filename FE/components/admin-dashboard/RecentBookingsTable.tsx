@@ -77,7 +77,7 @@ export function RecentBookingsTable({ bookings }: RecentBookingsTableProps) {
                   <td className="max-w-[160px] truncate px-3 py-3 font-medium text-[#333333]" title={row.customer}>
                     {row.customer}
                   </td>
-                  <td className="max-w-[220px] truncate px-3 py-3 text-[#555555]" title={row.tourName}>{row.tourName}</td>
+                  <td className="max-w-[180px] truncate px-3 py-3 text-[#555555]" title={row.tourName}>{row.tourName}</td>
                   <td className="whitespace-nowrap px-3 py-3 text-[#555555]">{row.departureDate}</td>
                   <td className="px-3 py-3">
                     <span
@@ -94,7 +94,7 @@ export function RecentBookingsTable({ bookings }: RecentBookingsTableProps) {
                       <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor">
                         <path d="M12 5c-7 0-11 7-11 7s4 7 11 7 11-7 11-7-4-7-11-7Zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8Z" />
                       </svg>
-                      <span>Xem chi tiết</span>
+                      <span>Xem</span>
                     </Link>
                   </td>
                 </tr>

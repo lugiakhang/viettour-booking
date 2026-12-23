@@ -96,7 +96,7 @@ const TOURS: TourSeed[] = [
     durationLabel: '4 ngày 3 đêm',
     price: 7990000,
     thumbnailUrl:
-      'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=800&q=80',
+      'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=800&q=80',
     categoryIndex: 0,
   },
   {
