@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { apiFetch, ApiError, setAuthToken, getAuthToken, clearAuthToken } from './api';
+import { apiFetch, ApiError, setAuthToken, getAuthToken, clearAuthToken, AUTH_EXPIRED_EVENT } from './api';
 
 export interface AuthUser {
   id: string;
@@ -43,10 +43,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
     try {
-      const me = await apiFetch<AuthUser>('/auth/me');
+      // Kiểm tra phiên ngầm: không tự chuyển trang ở đây, để từng trang (admin, profile...) quyết định
+      // vì trang công khai vẫn dùng được khi chưa đăng nhập.
+      const me = await apiFetch<AuthUser>('/auth/me', { onUnauthorized: 'ignore' });
       setUser(me);
-    } catch {
-      clearAuthToken();
+    } catch (err) {
+      // 401/403: token không còn dùng được -> xóa. Lỗi mạng/5xx: giữ token (có thể chỉ là máy chủ đang
+      // tạm gián đoạn), chỉ coi như chưa đăng nhập để không kẹt ở trạng thái "đang tải".
+      if (err instanceof ApiError && (err.statusCode === 401 || err.statusCode === 403 || err.statusCode === 404)) {
+        clearAuthToken();
+      }
       setUser(null);
     } finally {
       setIsLoading(false);
@@ -56,6 +62,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     refreshMe();
   }, [refreshMe]);
+
+  // Một yêu cầu API bất kỳ bị 401 (phiên hết hạn/khóa tài khoản) -> bỏ trạng thái đã đăng nhập ngay.
+  useEffect(() => {
+    const handleExpired = () => setUser(null);
+    window.addEventListener(AUTH_EXPIRED_EVENT, handleExpired);
+    return () => window.removeEventListener(AUTH_EXPIRED_EVENT, handleExpired);
+  }, []);
 
   const login = useCallback(async (email: string, password: string) => {
     const res = await apiFetch<AuthResponse>('/auth/login', {

@@ -10,13 +10,15 @@ export interface TopTourRow {
 
 interface TopSellingToursCardProps {
   tours: TopTourRow[];
+  /** Phạm vi số liệu hiển thị cạnh tiêu đề, ví dụ "toàn thời gian" hoặc khoảng ngày. */
+  subtitle?: string;
 }
 
 const BADGE_BG = ['bg-[#F6A609] text-white', 'bg-slate-400 text-white', 'bg-[#D97706] text-white'];
 
-export function TopSellingToursCard({ tours }: TopSellingToursCardProps) {
+export function TopSellingToursCard({ tours, subtitle }: TopSellingToursCardProps) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+    <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs" data-testid="top-tours-card">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <svg className="h-5 w-5 text-[#F6A609]" viewBox="0 0 24 24" fill="currentColor">
@@ -25,6 +27,7 @@ export function TopSellingToursCard({ tours }: TopSellingToursCardProps) {
           <h2 className="text-base font-bold text-[#15355E]">
             Top tour bán chạy
           </h2>
+          {subtitle && <span className="text-[11px] text-[#777777]">({subtitle})</span>}
         </div>
 
         <Link
@@ -37,7 +40,7 @@ export function TopSellingToursCard({ tours }: TopSellingToursCardProps) {
 
       <div className="mt-4 space-y-3">
         {tours.length === 0 && (
-          <p className="py-4 text-center text-xs text-[#777777]">Chưa có dữ liệu đơn đã xác nhận.</p>
+          <p className="py-4 text-center text-xs text-[#777777]">Chưa có đơn đã xác nhận trong khoảng thời gian này.</p>
         )}
         {tours.map((tour) => (
           <div
@@ -49,6 +52,7 @@ export function TopSellingToursCard({ tours }: TopSellingToursCardProps) {
                 src={tour.imageUrl}
                 alt={tour.name}
                 fill
+                unoptimized
                 sizes="80px"
                 className="object-cover"
               />

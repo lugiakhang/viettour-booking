@@ -1,4 +1,4 @@
-import Image from 'next/image';
+import { TourImage } from '@/components/tour-detail/TourImage';
 import type { TourDetail } from '@/types/tour';
 
 interface TourOverviewSectionProps {
@@ -18,7 +18,7 @@ export function TourOverviewSection({ tour }: TourOverviewSectionProps) {
 
       <div className="mt-3 grid grid-cols-1 gap-5 md:grid-cols-[1.4fr_1fr] md:items-center">
         <div>
-          <p className="text-sm leading-relaxed text-[#555555]">
+          <p className="text-sm leading-relaxed text-[#555555] [overflow-wrap:anywhere]">
             {tour.overview}
           </p>
 
@@ -27,6 +27,9 @@ export function TourOverviewSection({ tour }: TourOverviewSectionProps) {
               <span className="text-[#F6A609]">★</span>
               <span>Điểm nổi bật</span>
             </h3>
+            {tour.highlights.length === 0 && (
+              <p className="mt-2 text-xs text-[#777777]">Chưa có thông tin điểm nổi bật cho tour này.</p>
+            )}
             <ul className="mt-2.5 space-y-2 text-xs font-medium text-[#333333]">
               {tour.highlights.map((item) => (
                 <li key={item} className="flex items-start gap-2">
@@ -41,7 +44,7 @@ export function TourOverviewSection({ tour }: TourOverviewSectionProps) {
         </div>
 
         <div className="relative h-52 overflow-hidden rounded-xl bg-slate-100">
-          <Image
+          <TourImage
             src={tour.gallery[1] ?? tour.thumbnailUrl}
             alt={tour.name}
             fill

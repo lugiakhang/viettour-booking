@@ -1,10 +1,10 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api';
-import { FALLBACK_THUMBNAIL } from '@/lib/tour-adapter';
+import { TourImage } from '@/components/tour-detail/TourImage';
+import { FALLBACK_THUMBNAIL, formatVnDate } from '@/lib/tour-adapter';
 import type { TourScheduleItem } from '@/types/tour';
 
 const formatPrice = (price: number) => `${price.toLocaleString('vi-VN')}đ`;
@@ -38,7 +38,7 @@ export function UpcomingSchedules() {
             tourId: s.tour.id,
             tourName: s.tour.name,
             thumbnailUrl: s.tour.thumbnailUrl || FALLBACK_THUMBNAIL,
-            departureDate: new Date(s.departureDate).toLocaleDateString('vi-VN'),
+            departureDate: formatVnDate(s.departureDate),
             availableSeats: Math.max(0, s.maxSeats - s.bookedSeats),
             price: Number(s.priceOverride ?? s.tour.price),
           })),
@@ -110,14 +110,14 @@ export function UpcomingSchedules() {
                 <tr key={item.id} className="hover:bg-slate-50/70">
                   <td className="px-5 py-3.5">
                     <div className="flex items-center gap-3">
-                      <Image
+                      <TourImage
                         src={item.thumbnailUrl}
                         alt={item.tourName}
                         width={56}
                         height={40}
                         className="h-10 w-14 rounded-md object-cover"
                       />
-                      <span className="font-semibold text-[#15355E]">
+                      <span className="line-clamp-2 min-w-0 font-semibold text-[#15355E] [overflow-wrap:anywhere]">
                         {item.tourName}
                       </span>
                     </div>

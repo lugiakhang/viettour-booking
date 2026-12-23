@@ -52,6 +52,7 @@ export class ReviewsService {
       booking,
       rating: dto.rating,
       comment: dto.comment,
+      images: dto.images ?? [],
     });
     return this.reviewRepository.save(review);
   }

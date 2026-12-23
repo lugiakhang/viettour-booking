@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { apiFetch, ApiError } from '@/lib/api';
+import { useAuth } from '@/lib/auth-context';
 import {
   AdminCategoriesTable,
   type AdminCategoryItem,
@@ -19,11 +20,14 @@ interface TourApiResponse {
 }
 
 export default function AdminCategoriesPage() {
+  const { user } = useAuth();
+  const canManage = user?.role === 'admin';
   const [categories, setCategories] = useState<AdminCategoryItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<AdminCategoryItem | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const loadCategories = async () => {
     setIsLoading(true);
@@ -58,57 +62,61 @@ export default function AdminCategoriesPage() {
     loadCategories();
   }, []);
 
+  // Lỗi BE (400/409) được ném tiếp để modal hiện ngay dưới ô nhập; modal chỉ đóng khi lưu thành công.
   const handleSave = async (saved: AdminCategoryItem) => {
-    try {
-      if (editing) {
-        await apiFetch(`/categories/${saved.id}`, {
-          method: 'PATCH',
-          body: { name: saved.name, region: saved.region },
-        });
-      } else {
-        await apiFetch('/categories', {
-          method: 'POST',
-          body: { name: saved.name, region: saved.region },
-        });
-      }
-      setModalOpen(false);
-      setEditing(null);
-      await loadCategories();
-    } catch (err) {
-      alert(err instanceof ApiError ? err.message : 'Lưu danh mục thất bại');
+    if (editing) {
+      await apiFetch(`/categories/${saved.id}`, {
+        method: 'PATCH',
+        body: { name: saved.name, region: saved.region },
+      });
+    } else {
+      await apiFetch('/categories', {
+        method: 'POST',
+        body: { name: saved.name, region: saved.region },
+      });
     }
+    setModalOpen(false);
+    setEditing(null);
+    await loadCategories();
   };
 
   const handleDelete = async (id: string) => {
+    if (deletingId) return;
     if (!confirm('Xóa danh mục này? Chỉ xóa được nếu chưa có tour nào dùng.')) return;
+    setDeletingId(id);
+    setError(null);
     try {
       await apiFetch(`/categories/${id}`, { method: 'DELETE' });
       await loadCategories();
     } catch (err) {
-      alert(err instanceof ApiError ? err.message : 'Xóa danh mục thất bại');
+      setError(err instanceof ApiError ? err.message : 'Xóa danh mục thất bại');
+    } finally {
+      setDeletingId(null);
     }
   };
 
   return (
     <div className="space-y-5">
-      <div className="flex justify-end">
-        <button
-          type="button"
-          onClick={() => {
-            setEditing(null);
-            setModalOpen(true);
-          }}
-          className="flex items-center gap-1.5 rounded-xl bg-[#F97316] px-4 py-2.5 text-xs font-bold text-white shadow hover:bg-[#ea660c]"
-        >
-          <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6V5Z" />
-          </svg>
-          Thêm danh mục
-        </button>
-      </div>
+      {canManage && (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => {
+              setEditing(null);
+              setModalOpen(true);
+            }}
+            className="flex items-center gap-1.5 rounded-xl bg-[#F97316] px-4 py-2.5 text-xs font-bold text-white shadow hover:bg-[#ea660c]"
+          >
+            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6V5Z" />
+            </svg>
+            Thêm danh mục
+          </button>
+        </div>
+      )}
 
       {error && (
-        <div className="rounded-xl border border-[#FDEAEA] bg-[#FFF5F5] px-4 py-3 text-xs font-semibold text-[#D6372F]">
+        <div role="alert" className="break-words rounded-xl border border-[#FDEAEA] bg-[#FFF5F5] px-4 py-3 text-xs font-semibold text-[#D6372F]">
           {error}
         </div>
       )}
@@ -120,6 +128,7 @@ export default function AdminCategoriesPage() {
       ) : (
         <AdminCategoriesTable
           categories={categories}
+          canManage={canManage}
           onEdit={(cat) => {
             setEditing(cat);
             setModalOpen(true);
@@ -128,7 +137,7 @@ export default function AdminCategoriesPage() {
         />
       )}
 
-      {modalOpen && (
+      {canManage && modalOpen && (
         <CategoryFormModal
           initialCategory={editing}
           onClose={() => {

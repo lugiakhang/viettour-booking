@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
+import { BrandLogo } from '@/components/layout/BrandLogo';
 
 export function Footer() {
   const [email, setEmail] = useState('');
@@ -20,18 +21,7 @@ export function Footer() {
         <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-5">
           <div>
             <Link href="/" className="inline-flex items-center gap-2">
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10">
-                <svg
-                  className="h-5 w-5 text-[#F97316]"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                >
-                  <path d="M22 2 11 13" />
-                  <path d="M22 2 15 22l-4-9-9-4 20-7Z" />
-                </svg>
-              </span>
+              <BrandLogo size={56} onDark />
               <span className="text-2xl font-bold">
                 Viet<span className="text-[#F97316]">Tour</span>
               </span>

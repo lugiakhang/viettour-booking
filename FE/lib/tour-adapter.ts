@@ -21,6 +21,8 @@ export interface ApiTourSummary {
   category: { id: string; name: string; region: Region };
   avgRating?: number;
   reviewCount?: number;
+  /** Số lịch khởi hành (chỉ `GET /tours` danh sách trả về). */
+  scheduleCount?: number;
 }
 
 export interface ApiTourDetail extends ApiTourSummary {
@@ -36,6 +38,7 @@ export interface ApiTourDetail extends ApiTourSummary {
     id: string;
     rating: number;
     comment: string | null;
+    images?: string[] | null;
     createdAt: string;
     user?: { id: string; fullName: string } | null;
   }[];
@@ -44,6 +47,41 @@ export interface ApiTourDetail extends ApiTourSummary {
 export const FALLBACK_THUMBNAIL =
   'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=800&q=80';
 const FALLBACK_AVATAR = 'https://i.pravatar.cc/100?u=viettour-fallback';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
+
+/** Hôm nay `YYYY-MM-DD` theo giờ Việt Nam, không phụ thuộc múi giờ máy (server lẫn trình duyệt). */
+export function todayVn(): string {
+  return new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+/** `2026-12-08` (hoặc ISO date-time) -> `08/12/2026`, luôn đủ số 0, không qua múi giờ trình duyệt. */
+export function formatVnDate(value: string | null | undefined): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value ?? '');
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : '';
+}
+
+// Phải khớp `images.remotePatterns` trong next.config.ts: next/image NÉM LỖI khi gặp host chưa khai báo
+// (làm sập cả trang chi tiết tour, vd dữ liệu cũ trỏ http://localhost:4005/...). Ảnh không hợp lệ
+// được thay bằng ảnh dự phòng thay vì để vỡ trang.
+const EXTERNAL_IMAGE_HOSTS = ['images.unsplash.com', 'i.pravatar.cc', 'img.vietqr.io'];
+
+/** Địa chỉ ảnh an toàn để đưa vào next/image: đường dẫn /uploads/... được nối với API, host lạ -> ảnh dự phòng. */
+export function resolveImageSrc(url: string | null | undefined): string {
+  if (!url) return FALLBACK_THUMBNAIL;
+  try {
+    const parsed = new URL(url, API_BASE_URL);
+    const api = new URL(API_BASE_URL);
+    const isApiUpload =
+      parsed.protocol === api.protocol &&
+      parsed.hostname === api.hostname &&
+      parsed.port === api.port &&
+      parsed.pathname.startsWith('/uploads/');
+    const isExternal = parsed.protocol === 'https:' && EXTERNAL_IMAGE_HOSTS.includes(parsed.hostname);
+    return isApiUpload || isExternal ? parsed.toString() : FALLBACK_THUMBNAIL;
+  } catch {
+    return FALLBACK_THUMBNAIL;
+  }
+}
 
 const toCategory = (c: { id: string; name: string; region: Region }): Category => ({
   id: c.id,
@@ -87,8 +125,9 @@ export function mapApiTourToTour(api: ApiTourSummary): Tour {
     rating,
     reviewCountLabel: reviewCount > 0 ? `${reviewCount} đánh giá` : 'Chưa có đánh giá',
     reviewCount,
-    thumbnailUrl: api.thumbnailUrl || FALLBACK_THUMBNAIL,
+    thumbnailUrl: resolveImageSrc(api.thumbnailUrl),
     category: toCategory(api.category),
+    status: api.status === 'inactive' ? 'inactive' : 'active',
   };
 }
 
@@ -104,26 +143,34 @@ export function mapApiTourToTourDetail(api: ApiTourDetail): TourDetail {
     rating = reviewCount > 0 ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviewCount : 0;
   }
 
+  const today = todayVn();
   const schedules: TourScheduleOption[] = (api.schedules ?? []).map((s) => ({
     id: s.id,
     departureDate: s.departureDate,
-    label: new Date(s.departureDate).toLocaleDateString('vi-VN'),
+    isPast: s.departureDate.slice(0, 10) < today,
+    label: formatVnDate(s.departureDate),
     availableSeats: Math.max(0, s.maxSeats - s.bookedSeats),
     priceOverride: s.priceOverride !== null ? Number(s.priceOverride) : undefined,
   }));
 
-  const detailReviews: TourDetailReview[] = reviews.map((r) => ({
-    id: r.id,
-    name: r.user?.fullName ?? 'Khách hàng',
-    location: '',
-    rating: r.rating,
-    comment: r.comment ?? '',
-    avatarUrl: FALLBACK_AVATAR,
-    photoUrl: '',
-  }));
+  const detailReviews: TourDetailReview[] = reviews.map((r) => {
+    const firstImage = (r.images ?? [])[0];
+    return {
+      id: r.id,
+      name: r.user?.fullName ?? 'Khách hàng',
+      location: '',
+      rating: r.rating,
+      comment: r.comment ?? '',
+      avatarUrl: FALLBACK_AVATAR,
+      photoUrl: firstImage ? `${API_BASE_URL}${firstImage}` : '',
+    };
+  });
 
-  const gallery = (api.images ?? []).map((img) => img.imageUrl);
-  if (gallery.length === 0) gallery.push(api.thumbnailUrl || FALLBACK_THUMBNAIL);
+  // Ảnh đại diện của tour luôn đứng đầu; bỏ ảnh trùng (so theo đường dẫn, không tính tham số kích thước).
+  const gallery = [api.thumbnailUrl, ...(api.images ?? []).map((img) => img.imageUrl)]
+    .filter((url, i, all) => url && all.findIndex((u) => u?.split('?')[0] === url.split('?')[0]) === i)
+    .map((url) => resolveImageSrc(url));
+  if (gallery.length === 0) gallery.push(resolveImageSrc(null));
 
   return {
     ...mapApiTourToTour(api),

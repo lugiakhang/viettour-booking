@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { apiFetch, ApiError } from '@/lib/api';
+import { useAuth } from '@/lib/auth-context';
 import { TourFiltersToolbar } from '@/components/admin-tours/TourFiltersToolbar';
 import {
   AdminToursTable,
@@ -25,12 +26,21 @@ interface TourApiResponse {
   subtitle: string | null;
   durationLabel: string | null;
   category: CategoryApiResponse;
-  // GET /tours (danh sách) KHÔNG trả relation "schedules" (chỉ GET /tours/:id chi tiết mới có) —
-  // nên field này optional, chỉ có giá trị khi tự fetch chi tiết lúc mở modal sửa tour.
-  schedules?: { id: string; departureDate: string; maxSeats: number; priceOverride: string | number | null }[];
+  // GET /tours (danh sách) trả `scheduleCount` (số lịch) nhưng KHÔNG trả relation "schedules"
+  // (chỉ GET /tours/:id chi tiết mới có) — nên field này optional, chỉ có khi mở modal sửa tour.
+  scheduleCount?: number;
+  schedules?: {
+    id: string;
+    departureDate: string;
+    maxSeats: number;
+    bookedSeats: number;
+    priceOverride: string | number | null;
+  }[];
 }
 
 export default function AdminToursPage() {
+  const { user } = useAuth();
+  const canManage = user?.role === 'admin';
   const [tours, setTours] = useState<AdminTourItem[]>([]);
   const [categories, setCategories] = useState<CategoryApiResponse[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -42,42 +52,53 @@ export default function AdminToursPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingTour, setEditingTour] = useState<AdminTourItem | null>(null);
 
-  const loadData = async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const [toursRes, categoriesRes] = await Promise.all([
-        apiFetch<{ items: TourApiResponse[] }>('/tours?limit=100'),
-        apiFetch<CategoryApiResponse[]>('/categories'),
-      ]);
-      setCategories(categoriesRes);
-      setTours(
-        toursRes.items.map((t) => ({
-          id: t.id,
-          name: t.name,
-          category: t.category.name,
-          categoryId: t.category.id,
-          region: t.category.region,
-          price: Number(t.price),
-          status: t.status,
-          thumbnailUrl: t.thumbnailUrl ?? 'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=400&q=80',
-          description: t.description,
-          subtitle: t.subtitle ?? '',
-          durationLabel: t.durationLabel ?? '',
-          // Chưa có lịch khởi hành ở đây — lấy đúng khi mở modal sửa (xem handleEdit bên dưới).
-          schedules: [],
-        })),
-      );
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Không tải được danh sách tour');
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  // Tải (lại) danh sách: đổi reloadToken để effect bên dưới chạy lại. Không bật cờ "đang tải" khi tải lại sau
+  // khi lưu/xóa — giữ bảng cũ rồi cập nhật, tránh nhấp nháy.
+  const [reloadToken, setReloadToken] = useState(0);
+  const loadData = () => setReloadToken((t) => t + 1);
 
   useEffect(() => {
-    loadData();
-  }, []);
+    let cancelled = false;
+    (async () => {
+      try {
+        const [toursRes, categoriesRes] = await Promise.all([
+          apiFetch<{ items: TourApiResponse[] }>('/tours?limit=100'),
+          apiFetch<CategoryApiResponse[]>('/categories'),
+        ]);
+        if (cancelled) return;
+        setError(null);
+        setCategories(categoriesRes);
+        setTours(
+          toursRes.items.map((t) => ({
+            id: t.id,
+            name: t.name,
+            category: t.category.name,
+            categoryId: t.category.id,
+            region: t.category.region,
+            price: Number(t.price),
+            status: t.status,
+            thumbnailUrl:
+              t.thumbnailUrl ??
+              'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=400&q=80',
+            description: t.description,
+            subtitle: t.subtitle ?? '',
+            durationLabel: t.durationLabel ?? '',
+            scheduleCount: t.scheduleCount ?? 0,
+            // Chi tiết lịch lấy đúng khi mở modal sửa (xem handleEdit bên dưới).
+            schedules: [],
+          })),
+        );
+      } catch (err) {
+        if (cancelled) return;
+        setError(err instanceof ApiError ? err.message : 'Không tải được danh sách tour');
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadToken]);
 
   const filteredTours = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -93,7 +114,7 @@ export default function AdminToursPage() {
     if (!confirm('Xóa tour này? Chỉ xóa được nếu chưa có đơn đặt.')) return;
     try {
       await apiFetch(`/tours/${id}`, { method: 'DELETE' });
-      await loadData();
+      loadData();
     } catch (err) {
       alert(err instanceof ApiError ? err.message : 'Xóa tour thất bại');
     }
@@ -104,11 +125,14 @@ export default function AdminToursPage() {
       const detail = await apiFetch<TourApiResponse>(`/tours/${tour.id}`);
       setEditingTour({
         ...tour,
+        scheduleCount: (detail.schedules ?? []).length,
         schedules: (detail.schedules ?? []).map((s) => ({
           id: s.id,
           departureDate: s.departureDate,
           maxSeats: s.maxSeats,
-          priceOverride: s.priceOverride !== null ? Number(s.priceOverride) : Number(detail.price),
+          bookedSeats: s.bookedSeats,
+          // null = lịch theo giá tour (không ghi đè giá tour vào từng lịch).
+          priceOverride: s.priceOverride !== null ? Number(s.priceOverride) : null,
         })),
       });
       setModalOpen(true);
@@ -117,15 +141,20 @@ export default function AdminToursPage() {
     }
   };
 
+  const [togglingId, setTogglingId] = useState<string | null>(null);
+
   const handleToggleStatus = async (id: string) => {
     const target = tours.find((t) => t.id === id);
-    if (!target) return;
+    if (!target || togglingId) return;
+    setTogglingId(id);
     const nextStatus = target.status === 'active' ? 'inactive' : 'active';
     try {
       await apiFetch(`/tours/${id}`, { method: 'PATCH', body: { status: nextStatus } });
       setTours((prev) => prev.map((t) => (t.id === id ? { ...t, status: nextStatus } : t)));
     } catch (err) {
       alert(err instanceof ApiError ? err.message : 'Cập nhật trạng thái tour thất bại');
+    } finally {
+      setTogglingId(null);
     }
   };
 
@@ -149,6 +178,7 @@ export default function AdminToursPage() {
           setEditingTour(null);
           setModalOpen(true);
         }}
+        canManage={canManage}
       />
 
       {isLoading ? (
@@ -161,12 +191,14 @@ export default function AdminToursPage() {
           onEdit={handleEdit}
           onDelete={handleDelete}
           onToggleStatus={handleToggleStatus}
+          canManage={canManage}
         />
       )}
 
       {modalOpen && (
         <TourFormModal
           initialTour={editingTour}
+          readOnly={!canManage}
           onClose={() => {
             setModalOpen(false);
             setEditingTour(null);

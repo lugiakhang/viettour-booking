@@ -32,6 +32,9 @@ export function TourItinerarySection({ itinerary }: TourItinerarySectionProps) {
 
       {expanded && (
         <div className="mt-4 space-y-4">
+          {itinerary.length === 0 && (
+            <p className="text-sm text-[#777777]">Lịch trình chi tiết đang được cập nhật.</p>
+          )}
           {itinerary.map((item) => (
             <div
               key={item.day}

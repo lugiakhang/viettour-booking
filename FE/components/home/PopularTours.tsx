@@ -1,9 +1,9 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api';
+import { TourImage } from '@/components/tour-detail/TourImage';
 import { mapApiTourToTourDetail, type ApiTourDetail } from '@/lib/tour-adapter';
 import type { TourDetail } from '@/types/tour';
 
@@ -15,7 +15,7 @@ export function PopularTours() {
 
   useEffect(() => {
     let cancelled = false;
-    apiFetch<{ items: ApiTourDetail[] }>('/tours?limit=20', { skipAuth: true })
+    apiFetch<{ items: ApiTourDetail[] }>('/tours?limit=20&status=active', { skipAuth: true })
       .then((res) => {
         if (cancelled) return;
         const sorted = [...res.items].sort((a, b) => (b.avgRating ?? 0) - (a.avgRating ?? 0));
@@ -71,10 +71,10 @@ export function PopularTours() {
           tours.map((tour) => (
             <article
               key={tour.id}
-              className="flex flex-col overflow-hidden rounded-xl border border-slate-100 bg-white shadow-sm transition-shadow hover:shadow-md"
+              className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-100 bg-white shadow-sm transition-shadow hover:shadow-md"
             >
               <div className="relative h-36 overflow-hidden">
-                <Image
+                <TourImage
                   src={tour.thumbnailUrl}
                   alt={tour.name}
                   fill
@@ -89,7 +89,7 @@ export function PopularTours() {
               </div>
 
               <div className="flex flex-1 flex-col p-3">
-                <h3 className="text-sm font-bold text-[#15355E]">{tour.name}</h3>
+                <h3 className="line-clamp-3 text-sm font-bold text-[#15355E] [overflow-wrap:anywhere]">{tour.name}</h3>
                 {tour.subtitle && (
                   <p className="text-xs font-medium text-[#555555]">{tour.subtitle}</p>
                 )}

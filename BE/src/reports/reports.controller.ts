@@ -1,4 +1,5 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Query, Res, UseGuards } from '@nestjs/common';
+import type { Response } from 'express';
 import { ReportsService } from './reports.service.js';
 import { RevenueQueryDto } from './dto/revenue-query.dto.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
@@ -18,12 +19,30 @@ export class ReportsController {
   }
 
   @Get('top-tours')
-  getTopTours() {
-    return this.reportsService.getTopTours();
+  getTopTours(@Query() query: RevenueQueryDto) {
+    return this.reportsService.getTopTours(query);
   }
 
   @Get('bookings-by-status')
-  getBookingsByStatus() {
-    return this.reportsService.getBookingsByStatus();
+  getBookingsByStatus(@Query() query: RevenueQueryDto) {
+    return this.reportsService.getBookingsByStatus(query);
+  }
+
+  @Get('revenue-by-day')
+  getRevenueByDay(@Query() query: RevenueQueryDto) {
+    return this.reportsService.getRevenueByDay(query);
+  }
+
+  @Get('revenue-by-region')
+  getRevenueByRegion(@Query() query: RevenueQueryDto) {
+    return this.reportsService.getRevenueByRegion(query);
+  }
+
+  @Get('export')
+  async exportCsv(@Query() query: RevenueQueryDto, @Res() res: Response) {
+    const csv = await this.reportsService.exportCsv(query);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="bao-cao-thong-ke.csv"');
+    res.send('﻿' + csv);
   }
 }

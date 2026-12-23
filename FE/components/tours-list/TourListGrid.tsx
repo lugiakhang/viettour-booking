@@ -1,8 +1,10 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useAuth } from '@/lib/auth-context';
+import { TourImage } from '@/components/tour-detail/TourImage';
+import { useFavorites } from '@/lib/favorites-context';
 import type { TourDetail } from '@/types/tour';
 
 export type SortOption = 'popular' | 'price_asc' | 'price_desc' | 'rating_desc';
@@ -26,12 +28,16 @@ export function TourListGrid({
   totalPages,
   onPageChange,
 }: TourListGridProps) {
-  const [favorites, setFavorites] = useState<string[]>([]);
+  const { user } = useAuth();
+  const router = useRouter();
+  const { isFavorite, toggleFavorite } = useFavorites();
 
-  const toggleFavorite = (id: string) => {
-    setFavorites((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-    );
+  const handleToggleFavorite = (id: string) => {
+    if (!user) {
+      router.push('/dang-nhap');
+      return;
+    }
+    toggleFavorite(id);
   };
 
   return (
@@ -68,14 +74,14 @@ export function TourListGrid({
       ) : (
         <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {tours.map((tour) => {
-            const isFav = favorites.includes(tour.id);
+            const isFav = isFavorite(tour.id);
             return (
               <article
                 key={tour.id}
-                className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md"
+                className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md"
               >
                 <div className="relative h-44 overflow-hidden">
-                  <Image
+                  <TourImage
                     src={tour.thumbnailUrl}
                     alt={tour.name}
                     fill
@@ -88,7 +94,7 @@ export function TourListGrid({
                   <button
                     type="button"
                     aria-label="Yêu thích"
-                    onClick={() => toggleFavorite(tour.id)}
+                    onClick={() => handleToggleFavorite(tour.id)}
                     className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur transition hover:bg-black/55"
                   >
                     <span className={isFav ? 'text-[#F97316]' : 'text-white'}>
@@ -98,7 +104,7 @@ export function TourListGrid({
                 </div>
 
                 <div className="flex flex-1 flex-col p-4">
-                  <h3 className="line-clamp-2 text-base font-bold text-[#15355E]">
+                  <h3 className="line-clamp-2 text-base font-bold text-[#15355E] [overflow-wrap:anywhere]">
                     {tour.name}
                     <span className="block text-sm font-semibold">
                       {tour.subtitle}

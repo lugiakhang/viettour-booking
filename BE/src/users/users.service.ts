@@ -51,17 +51,41 @@ export class UsersService {
     return this.sanitizeUser(saved);
   }
 
-  async adminUpdate(id: string, dto: AdminUpdateUserDto) {
-    const user = await this.userRepository.findOne({ where: { id } });
+  async updateAvatar(userId: string, avatarUrl: string) {
+    const user = await this.userRepository.findOne({ where: { id: userId } });
     if (!user) {
       throw new NotFoundException('Người dùng không tồn tại');
     }
-
-    if (dto.role !== undefined) user.role = dto.role;
-    if (dto.isActive !== undefined) user.isActive = dto.isActive;
-
+    user.avatarUrl = avatarUrl;
     const saved = await this.userRepository.save(user);
     return this.sanitizeUser(saved);
+  }
+
+  async adminUpdate(id: string, dto: AdminUpdateUserDto) {
+    // Một câu UPDATE ... RETURNING chỉ đụng đúng cột được gửi lên (không đọc-sửa-ghi cả dòng), nên hai
+    // yêu cầu chạy song song không ghi đè cột của nhau, và phản hồi luôn là trạng thái SAU khi lưu
+    // do chính yêu cầu này ghi (không phải bản cũ đọc trước đó).
+    const changes: Partial<Pick<User, 'role' | 'isActive'>> = {};
+    if (dto.role !== undefined) changes.role = dto.role;
+    if (dto.isActive !== undefined) changes.isActive = dto.isActive;
+
+    if (Object.keys(changes).length === 0) {
+      return this.findOne(id);
+    }
+
+    const result = await this.userRepository
+      .createQueryBuilder()
+      .update(User)
+      .set(changes)
+      .where('id = :id', { id })
+      .returning('*')
+      .execute();
+
+    const row = (result.raw as Array<Record<string, unknown>>)[0];
+    if (!row) {
+      throw new NotFoundException('Người dùng không tồn tại');
+    }
+    return this.sanitizeUser(this.userRepository.create(row as Partial<User>));
   }
 
   async remove(id: string, currentUserId: string) {

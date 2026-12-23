@@ -12,6 +12,8 @@ export interface AdminUserItem {
 
 interface AdminUsersTableProps {
   users: AdminUserItem[];
+  /** Id các tài khoản đang chờ BE phản hồi: khóa nút để không gửi hai yêu cầu chạy đua. */
+  pendingIds?: string[];
   onToggleActive: (id: string) => void;
 }
 
@@ -27,7 +29,7 @@ const ROLE_STYLE: Record<AdminUserItem['role'], string> = {
   admin: 'bg-[#15355E] text-white',
 };
 
-export function AdminUsersTable({ users, onToggleActive }: AdminUsersTableProps) {
+export function AdminUsersTable({ users, pendingIds = [], onToggleActive }: AdminUsersTableProps) {
   if (users.length === 0) {
     return (
       <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-[#777777]">
@@ -58,14 +60,14 @@ export function AdminUsersTable({ users, onToggleActive }: AdminUsersTableProps)
                 <td className="px-5 py-3 text-[#333333]">{user.email}</td>
                 <td className="px-5 py-3 text-[#555555]">{user.phone}</td>
                 <td className="px-5 py-3">
-                  <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${ROLE_STYLE[user.role]}`}>
+                  <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold ${ROLE_STYLE[user.role]}`}>
                     {ROLE_LABEL[user.role]}
                   </span>
                 </td>
                 <td className="px-5 py-3 text-[#777777]">{user.createdAt}</td>
                 <td className="px-5 py-3">
                   <span
-                    className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                    className={`whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold ${
                       user.isActive ? 'bg-[#E8F7EC] text-[#2E9E52]' : 'bg-[#FDEAEA] text-[#D6372F]'
                     }`}
                   >
@@ -79,7 +81,9 @@ export function AdminUsersTable({ users, onToggleActive }: AdminUsersTableProps)
                     <button
                       type="button"
                       onClick={() => onToggleActive(user.id)}
-                      className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-bold ${
+                      disabled={pendingIds.includes(user.id)}
+                      aria-busy={pendingIds.includes(user.id)}
+                      className={`flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[11px] font-bold disabled:cursor-not-allowed disabled:opacity-60 ${
                         user.isActive
                           ? 'bg-[#FDEAEA] text-[#D6372F] hover:bg-[#f8d5d3]'
                           : 'bg-[#E8F7EC] text-[#2E9E52] hover:bg-[#d6f0dd]'
@@ -92,7 +96,7 @@ export function AdminUsersTable({ users, onToggleActive }: AdminUsersTableProps)
                           <path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-6V7a3 3 0 0 1 5.9-.8l1.94-.52A5 5 0 0 0 12 2Z" />
                         )}
                       </svg>
-                      {user.isActive ? 'Khóa' : 'Mở khóa'}
+                      {pendingIds.includes(user.id) ? 'Đang xử lý...' : user.isActive ? 'Khóa' : 'Mở khóa'}
                     </button>
                   )}
                 </td>

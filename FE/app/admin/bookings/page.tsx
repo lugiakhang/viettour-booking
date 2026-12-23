@@ -1,102 +1,340 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { apiFetch, ApiError } from '@/lib/api';
 import { AdminBookingsFilterBar } from '@/components/admin-bookings/AdminBookingsFilterBar';
-import {
-  AdminBookingsTable,
-  type AdminBookingItem,
-} from '@/components/admin-bookings/AdminBookingsTable';
+import { AdminBookingsTable } from '@/components/admin-bookings/AdminBookingsTable';
 import { BookingProofModal } from '@/components/admin-bookings/BookingProofModal';
+import { ConfirmDialog } from '@/components/admin-bookings/ConfirmDialog';
+import {
+  type AdminBookingItem,
+  type AdminBookingPassenger,
+  type BookingNextStatus,
+  type BookingStatus,
+  type ProofReviewStatus,
+} from '@/components/admin-bookings/booking-actions';
+import { formatDateTimeVN, formatDateVN } from '@/components/admin-bookings/format';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
+/** Sự kiện cho AdminShell biết số đơn chờ duyệt (chuông) có thể đã đổi. */
+const BOOKINGS_CHANGED_EVENT = 'viettour:bookings-changed';
+const VALID_STATUSES = ['pending', 'confirmed', 'completed', 'rejected', 'cancelled'];
+const PAGE_SIZE = 10;
 
 interface BookingApiResponse {
   id: string;
   bookingCode: string;
   totalPrice: string | number;
-  status: AdminBookingItem['status'];
-  user: { fullName: string; phone: string | null } | null;
+  status: BookingStatus;
+  note: string | null;
+  createdAt: string;
+  user: { fullName: string; phone: string | null; email: string } | null;
   tourSchedule: { departureDate: string; tour: { name: string } } | null;
-  details: { id: string }[];
-  paymentProof: { imageUrl: string } | null;
+  details: { id: string; passengerName: string; passengerType: AdminBookingPassenger['type'] }[];
+  paymentProof: { id: string; imageUrl: string; reviewStatus: ProofReviewStatus } | null;
 }
 
-const formatDate = (iso: string) => new Date(iso).toLocaleDateString('vi-VN');
+interface PageMeta {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+interface BookingPage {
+  items: BookingApiResponse[];
+  meta: PageMeta;
+}
+
+interface Notice {
+  type: 'success' | 'error';
+  text: string;
+}
+
+interface PendingConfirm {
+  booking: AdminBookingItem;
+  title: string;
+  message: string;
+  confirmLabel: string;
+  tone: 'primary' | 'danger';
+  run: () => void;
+}
+
+const ACTION_SUCCESS_TEXT: Record<BookingNextStatus, string> = {
+  confirmed: 'Đã duyệt đơn',
+  rejected: 'Đã từ chối đơn',
+  completed: 'Đã chuyển đơn sang hoàn thành',
+  cancelled: 'Đã hủy đơn',
+};
+
+const toItem = (b: BookingApiResponse): AdminBookingItem => ({
+  id: b.id,
+  bookingCode: b.bookingCode,
+  tourName: b.tourSchedule?.tour.name ?? '—',
+  bookerName: b.user?.fullName ?? '—',
+  bookerPhone: b.user?.phone ?? '—',
+  bookerEmail: b.user?.email ?? '—',
+  note: b.note ?? '',
+  createdAtLabel: formatDateTimeVN(b.createdAt),
+  departureDate: b.tourSchedule ? formatDateVN(b.tourSchedule.departureDate) : '—',
+  guests: b.details.length,
+  infants: b.details.filter((d) => d.passengerType === 'infant').length,
+  passengers: b.details.map((d) => ({ name: d.passengerName, type: d.passengerType })),
+  totalPrice: Number(b.totalPrice),
+  status: b.status,
+  paymentProofUrl: b.paymentProof ? `${API_BASE_URL}${b.paymentProof.imageUrl}` : null,
+  paymentProofId: b.paymentProof?.id ?? null,
+  paymentProofStatus: b.paymentProof?.reviewStatus ?? null,
+});
 
 export default function AdminBookingsPage() {
-  const [bookings, setBookings] = useState<AdminBookingItem[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [search, setSearch] = useState('');
-  const [status, setStatus] = useState('');
-  const [viewing, setViewing] = useState<AdminBookingItem | null>(null);
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  // Trạng thái lọc lấy thẳng từ URL: bấm chuông (?status=pending) luôn áp bộ lọc, kể cả khi đang ở sẵn trang này.
+  const rawStatus = searchParams.get('status') ?? '';
+  const status = VALID_STATUSES.includes(rawStatus) ? rawStatus : '';
 
-  const loadBookings = async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const res = await apiFetch<BookingApiResponse[]>('/bookings');
-      setBookings(
-        res.map((b) => ({
-          id: b.id,
-          bookingCode: b.bookingCode,
-          tourName: b.tourSchedule?.tour.name ?? '—',
-          bookerName: b.user?.fullName ?? '—',
-          bookerPhone: b.user?.phone ?? '—',
-          departureDate: b.tourSchedule ? formatDate(b.tourSchedule.departureDate) : '—',
-          guests: b.details.length,
-          totalPrice: Number(b.totalPrice),
-          status: b.status,
-          paymentProofUrl: b.paymentProof ? `${API_BASE_URL}${b.paymentProof.imageUrl}` : null,
-        })),
-      );
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Không tải được danh sách đơn đặt tour');
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  // Kết quả tải gắn với bộ lọc + trang đã dùng để tải; bộ lọc đổi mà chưa có kết quả mới = đang tải.
+  const [data, setData] = useState<{
+    key: string;
+    items: AdminBookingItem[];
+    meta: PageMeta | null;
+    error: string | null;
+  } | null>(null);
+  const [pendingCount, setPendingCount] = useState(0);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [page, setPage] = useState(1);
+  const [viewingId, setViewingId] = useState<string | null>(null);
+  const [pendingId, setPendingId] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<PendingConfirm | null>(null);
+  const inFlightRef = useRef<Set<string>>(new Set());
+  const [reloadToken, setReloadToken] = useState(0);
+
+  const invalidRange = Boolean(from && to && from > to);
+  const filterKey = `${status}|${from}|${to}|${debouncedSearch}`;
+  const queryKey = `${filterKey}|${page}`;
+
+  // Gõ tìm kiếm thì đợi 300ms mới gọi API, tránh gọi theo từng phím.
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  // Đổi bộ lọc thì quay về trang 1.
+  const [prevFilterKey, setPrevFilterKey] = useState(filterKey);
+  if (prevFilterKey !== filterKey) {
+    setPrevFilterKey(filterKey);
+    setPage(1);
+  }
 
   useEffect(() => {
-    loadBookings();
-  }, []);
+    // Khoảng ngày sai (từ > đến) thì không gọi API, chỉ báo lỗi ở dưới ô lọc.
+    if (invalidRange) return;
+    let cancelled = false;
+    const qs = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) });
+    if (status) qs.set('status', status);
+    if (from) qs.set('from', from);
+    if (to) qs.set('to', to);
+    if (debouncedSearch) qs.set('search', debouncedSearch);
+    apiFetch<BookingPage>(`/bookings?${qs}`)
+      .then((res) => {
+        if (cancelled) return;
+        // Trang hiện tại trống vì đơn vừa chuyển trạng thái/bị lọc mất: lùi về trang cuối còn dữ liệu.
+        if (res.items.length === 0 && res.meta.totalPages > 0 && page > res.meta.totalPages) {
+          setPage(res.meta.totalPages);
+          return;
+        }
+        setData({ key: queryKey, items: res.items.map(toItem), meta: res.meta, error: null });
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        const message = err instanceof ApiError ? err.message : 'Không tải được danh sách đơn đặt tour';
+        setData((prev) => ({ key: queryKey, items: prev?.items ?? [], meta: prev?.meta ?? null, error: message }));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [queryKey, page, status, from, to, debouncedSearch, invalidRange, reloadToken]);
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return bookings.filter((item) => {
-      if (
-        q &&
-        !item.bookingCode.toLowerCase().includes(q) &&
-        !item.bookerName.toLowerCase().includes(q) &&
-        !item.tourName.toLowerCase().includes(q)
-      )
-        return false;
-      if (status && item.status !== status) return false;
-      return true;
-    });
-  }, [bookings, search, status]);
+  // Số đơn chờ duyệt (trong khoảng ngày đang lọc) — đếm ở server qua meta.total, không phụ thuộc trang đang xem.
+  useEffect(() => {
+    if (invalidRange) return;
+    let cancelled = false;
+    const qs = new URLSearchParams({ status: 'pending', limit: '1' });
+    if (from) qs.set('from', from);
+    if (to) qs.set('to', to);
+    apiFetch<BookingPage>(`/bookings?${qs}`)
+      .then((res) => {
+        if (!cancelled) setPendingCount(res.meta.total);
+      })
+      .catch(() => {
+        /* giữ số đang hiển thị */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [from, to, invalidRange, reloadToken]);
 
-  const updateStatus = async (id: string, nextStatus: 'confirmed' | 'rejected') => {
+  const bookings = useMemo(() => data?.items ?? [], [data]);
+  const meta = data?.meta ?? null;
+  const error = data?.error ?? null;
+  const isLoading = !invalidRange && data?.key !== queryKey;
+
+  const setStatusFilter = (value: string) => {
+    router.replace(value ? `/admin/bookings?status=${value}` : '/admin/bookings');
+  };
+
+  const viewing = useMemo(
+    () => (viewingId ? (bookings.find((b) => b.id === viewingId) ?? null) : null),
+    [bookings, viewingId],
+  );
+
+  /** Chạy 1 thao tác trên đơn, chặn bấm đúp, báo kết quả và tải lại danh sách + chuông. */
+  const runGuarded = async (
+    booking: AdminBookingItem,
+    call: () => Promise<unknown>,
+    successText: string,
+    fallbackError: string,
+  ) => {
+    // Chặn bấm đúp ngay cả khi React chưa kịp vẽ lại nút bị vô hiệu hóa.
+    if (inFlightRef.current.has(booking.id)) return;
+    inFlightRef.current.add(booking.id);
+    setPendingId(booking.id);
+    setNotice(null);
     try {
-      await apiFetch(`/bookings/${id}/status`, { method: 'PATCH', body: { status: nextStatus } });
-      setBookings((prev) => prev.map((b) => (b.id === id ? { ...b, status: nextStatus } : b)));
-      setViewing(null);
+      await call();
+      setNotice({ type: 'success', text: successText });
     } catch (err) {
-      alert(err instanceof ApiError ? err.message : 'Cập nhật trạng thái đơn thất bại');
+      const message = err instanceof ApiError ? err.message : fallbackError;
+      setNotice({
+        type: 'error',
+        text:
+          err instanceof ApiError && err.statusCode === 400
+            ? `${booking.bookingCode}: ${message}. Danh sách đã được tải lại theo trạng thái mới nhất.`
+            : `${booking.bookingCode}: ${message}`,
+      });
+    } finally {
+      // Trạng thái trên màn hình có thể đã cũ (tab khác/khách vừa hủy): luôn tải lại để khớp với hệ thống.
+      setViewingId(null);
+      setReloadToken((t) => t + 1);
+      window.dispatchEvent(new CustomEvent(BOOKINGS_CHANGED_EVENT));
+      inFlightRef.current.delete(booking.id);
+      setPendingId(null);
     }
   };
 
-  const handleApprove = (id: string) => updateStatus(id, 'confirmed');
-  const handleReject = (id: string) => updateStatus(id, 'rejected');
+  const runAction = (booking: AdminBookingItem, next: BookingNextStatus) =>
+    runGuarded(
+      booking,
+      () => apiFetch(`/bookings/${booking.id}/status`, { method: 'PATCH', body: { status: next } }),
+      `${ACTION_SUCCESS_TEXT[next]} ${booking.bookingCode}.`,
+      'Cập nhật trạng thái đơn thất bại, vui lòng thử lại',
+    );
 
-  const pendingCount = bookings.filter((b) => b.status === 'pending').length;
+  const rejectProof = (booking: AdminBookingItem) => {
+    if (!booking.paymentProofId) return;
+    const proofId = booking.paymentProofId;
+    return runGuarded(
+      booking,
+      () =>
+        apiFetch(`/payment-proofs/${proofId}/review`, {
+          method: 'PATCH',
+          body: { reviewStatus: 'rejected' },
+        }),
+      `Đã đánh dấu biên lai của ${booking.bookingCode} là không hợp lệ. Đơn vẫn chờ duyệt, khách sẽ thấy yêu cầu tải lại biên lai.`,
+      'Cập nhật biên lai thất bại, vui lòng thử lại',
+    );
+  };
+
+  const requestRejectProof = (booking: AdminBookingItem) => {
+    if (inFlightRef.current.has(booking.id)) return;
+    setConfirming({
+      booking,
+      title: 'Biên lai không hợp lệ?',
+      message:
+        'Đơn vẫn giữ trạng thái chờ duyệt (chưa từ chối đơn). Khách sẽ thấy biên lai bị từ chối và tải lại ảnh biên lai khác.',
+      confirmLabel: 'Đánh dấu không hợp lệ',
+      tone: 'danger',
+      run: () => void rejectProof(booking),
+    });
+  };
+
+  const requestAction = (booking: AdminBookingItem, next: BookingNextStatus) => {
+    if (inFlightRef.current.has(booking.id)) return;
+    const run = () => void runAction(booking, next);
+    if (next === 'confirmed' && !booking.paymentProofUrl) {
+      setConfirming({
+        booking,
+        title: 'Duyệt đơn chưa có biên lai?',
+        message: 'Đơn này chưa có biên lai thanh toán. Vẫn duyệt?',
+        confirmLabel: 'Vẫn duyệt',
+        tone: 'primary',
+        run,
+      });
+      return;
+    }
+    if (next === 'confirmed' && booking.paymentProofStatus === 'rejected') {
+      setConfirming({
+        booking,
+        title: 'Duyệt đơn có biên lai không hợp lệ?',
+        message: 'Biên lai hiện tại đã bị đánh dấu không hợp lệ và khách chưa tải lại. Vẫn duyệt đơn?',
+        confirmLabel: 'Vẫn duyệt',
+        tone: 'primary',
+        run,
+      });
+      return;
+    }
+    if (next === 'cancelled') {
+      setConfirming({
+        booking,
+        title: `Hủy đơn ${booking.bookingCode}?`,
+        message: 'Đơn đã xác nhận sẽ bị hủy và số chỗ được hoàn lại cho lịch khởi hành. Không thể hoàn tác.',
+        confirmLabel: 'Hủy đơn',
+        tone: 'danger',
+        run,
+      });
+      return;
+    }
+    run();
+  };
+
+  const hasDateFilter = Boolean(from || to);
 
   return (
     <div className="space-y-5">
       {error && (
-        <div className="rounded-xl border border-[#FDEAEA] bg-[#FFF5F5] px-4 py-3 text-xs font-semibold text-[#D6372F]">
+        <div
+          role="alert"
+          className="rounded-xl border border-[#FDEAEA] bg-[#FFF5F5] px-4 py-3 text-xs font-semibold text-[#D6372F]"
+        >
           {error}
+        </div>
+      )}
+
+      {notice && (
+        <div
+          role={notice.type === 'error' ? 'alert' : 'status'}
+          data-testid="booking-notice"
+          className={`flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-xs font-semibold ${
+            notice.type === 'error'
+              ? 'border-[#FDEAEA] bg-[#FFF5F5] text-[#D6372F]'
+              : 'border-[#CFEBD7] bg-[#F1FAF4] text-[#2E9E52]'
+          }`}
+        >
+          <span className="min-w-0 break-words">{notice.text}</span>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            aria-label="Đóng thông báo"
+            className="shrink-0 text-base leading-none"
+          >
+            ×
+          </button>
         </div>
       )}
 
@@ -104,15 +342,25 @@ export default function AdminBookingsPage() {
         <svg className="h-4 w-4 shrink-0 text-[#F6A609]" viewBox="0 0 24 24" fill="currentColor">
           <path d="M12 2 1 21h22L12 2Zm0 6a1.1 1.1 0 0 1 1.1 1.1v5a1.1 1.1 0 1 1-2.2 0v-5A1.1 1.1 0 0 1 12 8Zm0 8.6a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4Z" />
         </svg>
-        Có {pendingCount} đơn đang chờ duyệt — kiểm tra ảnh biên lai trước khi xác nhận.
+        Có {pendingCount} đơn đang chờ duyệt{hasDateFilter ? ' trong khoảng ngày đã chọn' : ''} — kiểm tra ảnh
+        biên lai trước khi xác nhận.
       </div>
 
       <AdminBookingsFilterBar
         search={search}
         status={status}
+        from={from}
+        to={to}
         onSearchChange={setSearch}
-        onStatusChange={setStatus}
+        onStatusChange={setStatusFilter}
+        onFromChange={setFrom}
+        onToChange={setTo}
       />
+      {invalidRange && (
+        <p role="alert" className="text-xs font-semibold text-[#D6372F]">
+          Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.
+        </p>
+      )}
 
       {isLoading ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-[#777777]">
@@ -120,19 +368,71 @@ export default function AdminBookingsPage() {
         </div>
       ) : (
         <AdminBookingsTable
-          bookings={filtered}
-          onViewProof={setViewing}
-          onApprove={handleApprove}
-          onReject={handleReject}
+          bookings={bookings}
+          pendingId={pendingId}
+          onViewDetail={(b) => setViewingId(b.id)}
+          onAction={requestAction}
         />
+      )}
+
+      {meta && meta.total > 0 && (
+        <nav
+          aria-label="Phân trang đơn đặt tour"
+          className="flex flex-wrap items-center justify-between gap-3 pb-2 text-xs"
+        >
+          <span className="text-[#777777]">
+            Hiển thị {(meta.page - 1) * meta.limit + 1}–{Math.min(meta.page * meta.limit, meta.total)} /{' '}
+            {meta.total} đơn
+          </span>
+          {meta.totalPages > 1 && (
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={page <= 1 || isLoading}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-bold text-[#15355E] hover:bg-slate-50 disabled:opacity-50"
+              >
+                Trang trước
+              </button>
+              <span className="font-semibold text-[#555555]">
+                Trang {meta.page} / {meta.totalPages}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPage((p) => p + 1)}
+                disabled={page >= meta.totalPages || isLoading}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-bold text-[#15355E] hover:bg-slate-50 disabled:opacity-50"
+              >
+                Trang sau
+              </button>
+            </div>
+          )}
+        </nav>
       )}
 
       {viewing && (
         <BookingProofModal
           booking={viewing}
-          onClose={() => setViewing(null)}
-          onApprove={handleApprove}
-          onReject={handleReject}
+          pendingId={pendingId}
+          onClose={() => setViewingId(null)}
+          onAction={requestAction}
+          onRejectProof={requestRejectProof}
+        />
+      )}
+
+      {confirming && (
+        <ConfirmDialog
+          title={confirming.title}
+          message={confirming.message}
+          confirmLabel={confirming.confirmLabel}
+          tone={confirming.tone}
+          isBusy={pendingId === confirming.booking.id}
+          onCancel={() => setConfirming(null)}
+          onConfirm={() => {
+            const { run } = confirming;
+            setConfirming(null);
+            run();
+          }}
         />
       )}
     </div>

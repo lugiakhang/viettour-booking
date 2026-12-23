@@ -22,6 +22,8 @@ export interface Tour {
   reviewCount: number;
   thumbnailUrl: string;
   category: Category;
+  /** Chỉ có khi lấy từ API; tour `inactive` (Ngừng bán) không cho đặt. */
+  status?: 'active' | 'inactive';
 }
 
 export interface TourItineraryDay {
@@ -36,6 +38,8 @@ export interface TourScheduleOption {
   label: string;
   availableSeats: number;
   priceOverride?: number;
+  /** Ngày khởi hành đã qua (theo giờ VN) — không chọn/đặt được. */
+  isPast?: boolean;
 }
 
 export interface TourDetailReview {

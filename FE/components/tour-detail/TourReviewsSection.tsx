@@ -60,7 +60,8 @@ export function TourReviewsSection({ reviews }: TourReviewsSectionProps) {
                   </p>
                 </div>
                 {review.photoUrl && (
-                  <Image
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
                     src={review.photoUrl}
                     alt="Ảnh thực tế"
                     width={56}

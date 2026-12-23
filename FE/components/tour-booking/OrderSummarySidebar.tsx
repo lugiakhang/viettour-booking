@@ -1,6 +1,6 @@
 'use client';
 
-import Image from 'next/image';
+import { TourImage } from '@/components/tour-detail/TourImage';
 import { useState } from 'react';
 import type { TourDetail, TourScheduleOption } from '@/types/tour';
 
@@ -51,7 +51,7 @@ export function OrderSummarySidebar({
 
       <div className="p-5">
         <div className="relative h-36 overflow-hidden rounded-xl bg-slate-100">
-          <Image
+          <TourImage
             src={tour.thumbnailUrl}
             alt={tour.name}
             fill
@@ -60,7 +60,7 @@ export function OrderSummarySidebar({
           />
         </div>
 
-        <h3 className="mt-3 text-base font-bold text-[#15355E]">
+        <h3 className="mt-3 text-base font-bold text-[#15355E] [overflow-wrap:anywhere]">
           {tour.name.split('–')[0].trim()}
         </h3>
         <p className="mt-1 text-xs text-[#555555]">📍 {tour.location}</p>

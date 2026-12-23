@@ -55,7 +55,16 @@ export class BookingsController {
   updateStatus(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateBookingStatusDto,
+    @CurrentUser() user: { id: string },
   ) {
-    return this.bookingsService.updateStatus(id, dto);
+    return this.bookingsService.updateStatus(id, dto, undefined, user.id);
+  }
+
+  @Patch(':id/cancel')
+  cancelMyBooking(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: { id: string },
+  ) {
+    return this.bookingsService.cancelMyBooking(user.id, id);
   }
 }

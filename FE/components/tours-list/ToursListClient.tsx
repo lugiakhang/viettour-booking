@@ -17,6 +17,7 @@ const DEFAULT_FILTERS: TourFilterState = {
 };
 
 const PAGE_SIZE = 9;
+const EMPTY_TOURS: TourDetail[] = [];
 
 export function ToursListClient() {
   const searchParams = useSearchParams();
@@ -40,38 +41,43 @@ export function ToursListClient() {
   const [sortBy, setSortBy] = useState<SortOption>('popular');
   const [currentPage, setCurrentPage] = useState(1);
 
-  const [tours, setTours] = useState<TourDetail[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  // Kết quả theo khóa truy vấn (từ khóa + vùng): khóa đổi mà chưa có kết quả mới thì đang tải.
+  const region = appliedFilters.regions.length === 1 && appliedFilters.regions[0] !== 'tay_nguyen'
+    ? appliedFilters.regions[0]
+    : '';
+  const requestKey = `${search.trim()}|${region}`;
+  const [result, setResult] = useState<{ key: string; tours: TourDetail[]; error: string | null } | null>(null);
+  const isLoading = result?.key !== requestKey;
+  const tours = result?.key === requestKey ? result.tours : EMPTY_TOURS;
+  const loadError = result?.key === requestKey ? result.error : null;
 
   useEffect(() => {
     let cancelled = false;
-    setIsLoading(true);
-    setLoadError(null);
+    const [keyword, regionKey] = requestKey.split('|');
 
-    const params = new URLSearchParams({ limit: '100' });
-    if (search.trim()) params.set('search', search.trim());
-    if (appliedFilters.regions.length === 1 && appliedFilters.regions[0] !== 'tay_nguyen') {
-      params.set('region', appliedFilters.regions[0]);
-    }
+    // Trang công khai chỉ hiện tour đang bán (admin vẫn xem được tất cả ở /admin/tours).
+    const params = new URLSearchParams({ limit: '100', status: 'active' });
+    if (keyword) params.set('search', keyword);
+    if (regionKey) params.set('region', regionKey);
 
     apiFetch<{ items: ApiTourDetail[] }>(`/tours?${params.toString()}`)
       .then((res) => {
         if (cancelled) return;
-        setTours(res.items.map(mapApiTourToTourDetail));
+        setResult({ key: requestKey, tours: res.items.map(mapApiTourToTourDetail), error: null });
       })
       .catch((err) => {
         if (cancelled) return;
-        setLoadError(err instanceof ApiError ? err.message : 'Không tải được danh sách tour');
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoading(false);
+        setResult({
+          key: requestKey,
+          tours: [],
+          error: err instanceof ApiError ? err.message : 'Không tải được danh sách tour',
+        });
       });
 
     return () => {
       cancelled = true;
     };
-  }, [search, appliedFilters.regions]);
+  }, [requestKey]);
 
   const handleSearchSubmit = (e: FormEvent) => {
     e.preventDefault();

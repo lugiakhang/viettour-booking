@@ -1,19 +1,24 @@
+import { formatVnd } from './date-utils';
+
 interface DashboardStatsCardsProps {
   totalRevenue: number;
-  totalBookings: number;
+  /** Số đơn đã xác nhận + hoàn thành (các đơn tạo ra doanh thu). */
+  paidBookings: number;
+  /** Tổng số đơn ở mọi trạng thái. */
+  allBookings: number;
   pendingBookings: number;
 }
 
-const formatVnd = (value: number) => `${value.toLocaleString('vi-VN')}đ`;
-
 export function DashboardStatsCards({
   totalRevenue,
-  totalBookings,
+  paidBookings,
+  allBookings,
   pendingBookings,
 }: DashboardStatsCardsProps) {
   const cards = [
     {
-      title: 'Tổng doanh thu (đơn đã xác nhận)',
+      title: 'Tổng doanh thu (đơn đã xác nhận và hoàn thành)',
+      testId: 'stat-revenue',
       value: formatVnd(totalRevenue),
       bg: 'bg-[#F0F7FF]',
       iconBg: 'bg-[#1A73C7] text-white',
@@ -25,8 +30,9 @@ export function DashboardStatsCards({
       ),
     },
     {
-      title: 'Tổng đơn đặt tour',
-      value: totalBookings.toLocaleString('vi-VN'),
+      title: 'Số đơn đã xác nhận và hoàn thành',
+      testId: 'stat-paid-bookings',
+      value: paidBookings.toLocaleString('vi-VN'),
       bg: 'bg-[#F4F3FF]',
       iconBg: 'bg-[#6366F1] text-white',
       valueColor: 'text-[#15355E]',
@@ -37,7 +43,21 @@ export function DashboardStatsCards({
       ),
     },
     {
+      title: 'Tổng số đơn (mọi trạng thái)',
+      testId: 'stat-all-bookings',
+      value: allBookings.toLocaleString('vi-VN'),
+      bg: 'bg-[#F0FBF4]',
+      iconBg: 'bg-[#2E9E52] text-white',
+      valueColor: 'text-[#15355E]',
+      icon: (
+        <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M4 5h16v2H4V5Zm0 6h16v2H4v-2Zm0 6h16v2H4v-2Z" />
+        </svg>
+      ),
+    },
+    {
       title: 'Đơn chờ duyệt',
+      testId: 'stat-pending',
       value: pendingBookings.toLocaleString('vi-VN'),
       bg: 'bg-[#FFF5F5]',
       iconBg: 'bg-[#F97316] text-white',
@@ -51,20 +71,21 @@ export function DashboardStatsCards({
   ];
 
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {cards.map((card) => (
         <div
           key={card.title}
-          className={`flex items-center gap-4 rounded-2xl border border-slate-200/80 p-4 shadow-xs ${card.bg}`}
+          data-testid={card.testId}
+          className={`flex min-w-0 items-center gap-3 rounded-2xl border border-slate-200/80 p-4 shadow-xs ${card.bg}`}
         >
           <span
-            className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full shadow-xs ${card.iconBg}`}
+            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full shadow-xs ${card.iconBg}`}
           >
             {card.icon}
           </span>
-          <div>
+          <div className="min-w-0">
             <p className="text-xs font-medium text-[#555555]">{card.title}</p>
-            <p className={`mt-0.5 text-xl font-extrabold ${card.valueColor}`}>
+            <p className={`mt-0.5 whitespace-nowrap text-lg font-extrabold ${card.valueColor}`} data-testid="stat-value">
               {card.value}
             </p>
           </div>

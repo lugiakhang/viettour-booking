@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { apiFetch, ApiError } from '@/lib/api';
 import { AdminUsersFilterBar } from '@/components/admin-users/AdminUsersFilterBar';
 import { AdminUsersTable, type AdminUserItem } from '@/components/admin-users/AdminUsersTable';
@@ -15,7 +15,23 @@ interface UserApiResponse {
   createdAt: string;
 }
 
-const formatDate = (iso: string) => new Date(iso).toLocaleDateString('vi-VN');
+const formatDate = (iso: string) => {
+  const d = new Date(iso);
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  return `${dd}/${mm}/${d.getFullYear()}`;
+};
+
+const mapUsers = (res: UserApiResponse[]): AdminUserItem[] =>
+  res.map((u) => ({
+    id: u.id,
+    fullName: u.fullName,
+    email: u.email,
+    phone: u.phone ?? '—',
+    role: u.role,
+    isActive: u.isActive,
+    createdAt: formatDate(u.createdAt),
+  }));
 
 export default function AdminUsersPage() {
   const [users, setUsers] = useState<AdminUserItem[]>([]);
@@ -23,23 +39,16 @@ export default function AdminUsersPage() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [role, setRole] = useState('');
+  // Tài khoản đang có yêu cầu khóa/mở khóa chưa xong. Dùng ref để chặn bấm đúp ngay lập tức
+  // (state chỉ cập nhật sau lần render kế tiếp), còn state dùng để hiển thị nút đang xử lý.
+  const pendingRef = useRef<Set<string>>(new Set());
+  const [pendingIds, setPendingIds] = useState<string[]>([]);
 
   const loadUsers = async () => {
     setIsLoading(true);
     setError(null);
     try {
-      const res = await apiFetch<UserApiResponse[]>('/users');
-      setUsers(
-        res.map((u) => ({
-          id: u.id,
-          fullName: u.fullName,
-          email: u.email,
-          phone: u.phone ?? '—',
-          role: u.role,
-          isActive: u.isActive,
-          createdAt: formatDate(u.createdAt),
-        })),
-      );
+      setUsers(mapUsers(await apiFetch<UserApiResponse[]>('/users')));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Không tải được danh sách tài khoản');
     } finally {
@@ -48,7 +57,20 @@ export default function AdminUsersPage() {
   };
 
   useEffect(() => {
-    loadUsers();
+    let cancelled = false;
+    apiFetch<UserApiResponse[]>('/users')
+      .then((res) => {
+        if (!cancelled) setUsers(mapUsers(res));
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err instanceof ApiError ? err.message : 'Không tải được danh sách tài khoản');
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const filtered = useMemo(() => {
@@ -61,15 +83,26 @@ export default function AdminUsersPage() {
   }, [users, search, role]);
 
   const handleToggleActive = async (id: string) => {
+    if (pendingRef.current.has(id)) return;
     const target = users.find((u) => u.id === id);
     if (!target) return;
-    const nextActive = !target.isActive;
-    setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, isActive: nextActive } : u)));
+    pendingRef.current.add(id);
+    setPendingIds(Array.from(pendingRef.current));
+    setError(null);
     try {
-      await apiFetch(`/users/${id}`, { method: 'PATCH', body: { isActive: nextActive } });
+      // Không đoán trước kết quả: gửi trạng thái đích rồi hiển thị đúng trạng thái BE trả về sau khi lưu.
+      const saved = await apiFetch<UserApiResponse>(`/users/${id}`, {
+        method: 'PATCH',
+        body: { isActive: !target.isActive },
+      });
+      setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, isActive: saved.isActive } : u)));
     } catch (err) {
-      setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, isActive: !nextActive } : u)));
-      alert(err instanceof ApiError ? err.message : 'Cập nhật trạng thái tài khoản thất bại');
+      const message = err instanceof ApiError ? err.message : 'Cập nhật trạng thái tài khoản thất bại';
+      await loadUsers(); // đồng bộ lại danh sách theo dữ liệu thật rồi mới hiện lỗi (loadUsers xóa lỗi cũ)
+      setError(message);
+    } finally {
+      pendingRef.current.delete(id);
+      setPendingIds(Array.from(pendingRef.current));
     }
   };
 
@@ -86,7 +119,7 @@ export default function AdminUsersPage() {
           Đang tải danh sách tài khoản...
         </div>
       ) : (
-        <AdminUsersTable users={filtered} onToggleActive={handleToggleActive} />
+        <AdminUsersTable users={filtered} pendingIds={pendingIds} onToggleActive={handleToggleActive} />
       )}
     </div>
   );
