@@ -32,7 +32,7 @@ services:
       DB_NAME: ${DB_NAME:-viettour}
       JWT_SECRET: ${JWT_SECRET:-dev_secret_change_me}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
-      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-google/gemini-2.0-flash-exp:free}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-openrouter/free}
     ports:
       - "3000:3000"
     volumes:
