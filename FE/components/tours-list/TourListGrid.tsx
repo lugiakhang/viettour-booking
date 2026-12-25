@@ -120,7 +120,7 @@ export function TourListGrid({
 
                   <div className="mt-1.5 flex items-center gap-1 text-xs text-[#777777]">
                     <span className="text-[#F6A609]">★</span>
-                    <span className="font-bold text-[#333333]">{tour.rating}</span>
+                    <span className="font-bold text-[#333333]">{Number(tour.rating.toFixed(1))}</span>
                     <span>({tour.reviewCountLabel})</span>
                   </div>
 
