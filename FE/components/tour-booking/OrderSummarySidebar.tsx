@@ -49,7 +49,7 @@ export function OrderSummarySidebar({
         <p className="mt-1 text-xs text-[#555555]">📍 {tour.location}</p>
         <p className="mt-1 text-xs text-[#777777]">
           <span className="text-[#F6A609]">★</span>{' '}
-          <span className="font-bold text-[#333333]">{tour.rating}</span> (
+          <span className="font-bold text-[#333333]">{Number(tour.rating.toFixed(1))}</span> (
           {tour.reviewCountLabel})
         </p>
 
