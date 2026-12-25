@@ -30,7 +30,7 @@ export function TourHeaderInfo({ tour }: TourHeaderInfoProps) {
           <div className="mt-2 flex flex-wrap items-center gap-3 text-sm text-[#555555]">
             <div className="flex items-center gap-1">
               <span className="text-[#F6A609]">★★★★★</span>
-              <span className="font-bold text-[#333333]">{tour.rating}</span>
+              <span className="font-bold text-[#333333]">{Number(tour.rating.toFixed(1))}</span>
               <span>({tour.reviewCountLabel})</span>
             </div>
             <span className="text-slate-300">|</span>
