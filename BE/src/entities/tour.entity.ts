@@ -18,6 +18,12 @@ export enum TourStatus {
   INACTIVE = 'inactive',
 }
 
+/** Một ngày trong lịch trình; ngày thứ mấy = vị trí trong mảng. */
+export interface TourItineraryDay {
+  title: string;
+  description: string;
+}
+
 @Entity('tours')
 export class Tour {
   @PrimaryGeneratedColumn('uuid')
@@ -43,6 +49,9 @@ export class Tour {
 
   @Column({ nullable: true })
   durationLabel: string;
+
+  @Column({ type: 'jsonb', nullable: true })
+  itinerary: TourItineraryDay[] | null;
 
   @Column({ type: 'enum', enum: TourStatus, default: TourStatus.ACTIVE })
   status: TourStatus;

@@ -16,6 +16,7 @@ import {
 import { TourStatus } from '../../entities/tour.entity.js';
 import { Trim } from '../../common/trim.decorator.js';
 import { MAX_PRICE, TourScheduleInputDto } from './tour-schedule-input.dto.js';
+import { MAX_ITINERARY_DAYS, TourItineraryDayDto } from './tour-itinerary-day.dto.js';
 
 export class CreateTourDto {
   @Trim()
@@ -59,6 +60,13 @@ export class CreateTourDto {
   @IsOptional()
   @IsEnum(TourStatus, { message: 'Trạng thái tour không hợp lệ' })
   status?: TourStatus;
+
+  @IsOptional()
+  @IsArray({ message: 'Lịch trình không hợp lệ' })
+  @ArrayMaxSize(MAX_ITINERARY_DAYS, { message: `Tối đa ${MAX_ITINERARY_DAYS} ngày lịch trình` })
+  @ValidateNested({ each: true })
+  @Type(() => TourItineraryDayDto)
+  itinerary?: TourItineraryDayDto[];
 
   /** Lịch khởi hành lưu cùng tour trong MỘT giao dịch: lỗi ở bất kỳ lịch nào thì không tạo gì cả. */
   @IsOptional()

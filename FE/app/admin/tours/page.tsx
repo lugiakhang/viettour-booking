@@ -29,6 +29,7 @@ interface TourApiResponse {
   // GET /tours (danh sách) trả `scheduleCount` (số lịch) nhưng KHÔNG trả relation "schedules"
   // (chỉ GET /tours/:id chi tiết mới có) — nên field này optional, chỉ có khi mở modal sửa tour.
   scheduleCount?: number;
+  itinerary?: { title: string; description: string }[] | null;
   schedules?: {
     id: string;
     departureDate: string;
@@ -84,7 +85,8 @@ export default function AdminToursPage() {
             subtitle: t.subtitle ?? '',
             durationLabel: t.durationLabel ?? '',
             scheduleCount: t.scheduleCount ?? 0,
-            // Chi tiết lịch lấy đúng khi mở modal sửa (xem handleEdit bên dưới).
+            // Lịch trình và chi tiết lịch lấy đúng khi mở modal sửa (xem handleEdit bên dưới).
+            itinerary: [],
             schedules: [],
           })),
         );
@@ -125,6 +127,7 @@ export default function AdminToursPage() {
       const detail = await apiFetch<TourApiResponse>(`/tours/${tour.id}`);
       setEditingTour({
         ...tour,
+        itinerary: detail.itinerary ?? [],
         scheduleCount: (detail.schedules ?? []).length,
         schedules: (detail.schedules ?? []).map((s) => ({
           id: s.id,

@@ -161,6 +161,7 @@ export class ToursService {
           thumbnailUrl: dto.thumbnailUrl,
           subtitle: dto.subtitle,
           durationLabel: dto.durationLabel,
+          itinerary: dto.itinerary,
           status: dto.status,
           category,
         }),
@@ -201,6 +202,7 @@ export class ToursService {
       if (dto.thumbnailUrl !== undefined) tour.thumbnailUrl = dto.thumbnailUrl;
       if (dto.subtitle !== undefined) tour.subtitle = dto.subtitle;
       if (dto.durationLabel !== undefined) tour.durationLabel = dto.durationLabel;
+      if (dto.itinerary !== undefined) tour.itinerary = dto.itinerary;
       if (dto.status !== undefined) tour.status = dto.status;
 
       const saved = await manager.save(tour);

@@ -3,10 +3,10 @@ import type { Category, Region, Tour, TourDetail, TourDetailReview, TourSchedule
 
 /**
  * Backend `Tour` entity lưu: name, description, price, category, thumbnailUrl, subtitle,
- * durationLabel, status, images[], schedules[], reviews[]. `GET /tours` (danh sách) còn trả
+ * durationLabel, status, itinerary (lịch trình từng ngày), images[], schedules[], reviews[]. `GET /tours` (danh sách) còn trả
  * thêm `avgRating`/`reviewCount` tính sẵn từ bảng reviews (không load relation reviews đầy đủ).
- * KHÔNG có: location/style riêng biệt, discountPercent/originalPrice, highlights, itinerary
- * (lịch trình từng ngày), included/excluded, departureFrom/travelTimeLabel — các field này
+ * KHÔNG có: location/style riêng biệt, discountPercent/originalPrice, highlights,
+ * included/excluded, departureFrom/travelTimeLabel — các field này
  * dùng fallback rỗng/hợp lý thay vì bịa dữ liệu giả.
  */
 
@@ -27,6 +27,8 @@ export interface ApiTourSummary {
 }
 
 export interface ApiTourDetail extends ApiTourSummary {
+  /** Thứ tự trong mảng là ngày thứ mấy; tour cũ chưa nhập thì null. */
+  itinerary?: { title: string; description: string }[] | null;
   images?: { id: string; imageUrl: string }[];
   schedules?: {
     id: string;
@@ -63,11 +65,15 @@ export function formatVnDate(value: string | null | undefined): string {
 // Phải khớp `images.remotePatterns` trong next.config.ts: next/image NÉM LỖI khi gặp host chưa khai báo
 // (làm sập cả trang chi tiết tour, vd dữ liệu cũ trỏ http://localhost:4005/...). Ảnh không hợp lệ
 // được thay bằng ảnh dự phòng thay vì để vỡ trang.
-const EXTERNAL_IMAGE_HOSTS = ['images.unsplash.com', 'i.pravatar.cc', 'img.vietqr.io'];
+const EXTERNAL_IMAGE_HOSTS = ['images.unsplash.com', 'images.pexels.com', 'i.pravatar.cc', 'img.vietqr.io'];
+
+// Ảnh tour mẫu đi kèm mã nguồn, nằm trong FE/public.
+const LOCAL_IMAGE_PREFIX = '/images/';
 
 /** Địa chỉ ảnh an toàn để đưa vào next/image: đường dẫn /uploads/... được nối với API, host lạ -> ảnh dự phòng. */
 export function resolveImageSrc(url: string | null | undefined): string {
   if (!url) return FALLBACK_THUMBNAIL;
+  if (url.startsWith(LOCAL_IMAGE_PREFIX)) return url;
   try {
     const parsed = new URL(toRelativeUpload(url), API_BASE_URL);
     const api = new URL(API_BASE_URL);
@@ -180,7 +186,7 @@ export function mapApiTourToTourDetail(api: ApiTourDetail): TourDetail {
     gallery,
     overview: api.description,
     highlights: [],
-    itinerary: [],
+    itinerary: (api.itinerary ?? []).map((item, index) => ({ day: index + 1, ...item })),
     included: [],
     excluded: [],
     departureFrom: 'Liên hệ để biết điểm khởi hành',
