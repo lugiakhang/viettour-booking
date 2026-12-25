@@ -78,9 +78,15 @@ export function clearAuthNotice() {
   window.sessionStorage.removeItem(AUTH_NOTICE_KEY);
 }
 
+/** Dữ liệu cũ lưu `http://localhost:<cổng>/uploads/...`: chỉ giữ phần đường dẫn để ghép API hiện tại. */
+export function toRelativeUpload(url: string): string {
+  return url.replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(?=\/uploads\/)/i, '');
+}
+
 /** Ảnh BE lưu trả đường dẫn tương đối `/uploads/...` — ghép domain BE để trình duyệt tải đúng chỗ. */
-export function resolveMediaUrl(url: string | null | undefined): string | null {
-  if (!url) return null;
+export function resolveMediaUrl(rawUrl: string | null | undefined): string | null {
+  if (!rawUrl) return null;
+  const url = toRelativeUpload(rawUrl);
   if (/^https?:\/\//i.test(url)) return url;
   return `${API_BASE_URL}${url.startsWith('/') ? '' : '/'}${url}`;
 }

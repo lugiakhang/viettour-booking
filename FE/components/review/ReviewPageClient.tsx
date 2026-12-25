@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { apiFetch, ApiError } from '@/lib/api';
-import { FALLBACK_THUMBNAIL } from '@/lib/tour-adapter';
+import { resolveImageSrc } from '@/lib/tour-adapter';
 import { useAuth } from '@/lib/auth-context';
 import type { BookingSummary } from '@/types/booking';
 import { ReviewForm } from './ReviewForm';
@@ -18,6 +19,7 @@ interface ApiBookingDetail {
     tour: { name: string; thumbnailUrl: string | null };
   };
   details: { id: string }[];
+  hasReview: boolean;
 }
 
 export function ReviewPageClient({ bookingId }: { bookingId: string }) {
@@ -25,11 +27,12 @@ export function ReviewPageClient({ bookingId }: { bookingId: string }) {
   const { user, isLoading: isAuthLoading } = useAuth();
   const [booking, setBooking] = useState<BookingSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [hasReview, setHasReview] = useState(false);
 
   useEffect(() => {
     if (isAuthLoading) return;
     if (!user) {
-      router.push(`/dang-nhap?redirect=/danh-gia/${bookingId}`);
+      router.push(`/dang-nhap?redirect=${encodeURIComponent(`/danh-gia/${bookingId}`)}`);
       return;
     }
 
@@ -37,6 +40,7 @@ export function ReviewPageClient({ bookingId }: { bookingId: string }) {
     apiFetch<ApiBookingDetail>(`/bookings/${bookingId}`)
       .then((res) => {
         if (cancelled) return;
+        setHasReview(res.hasReview);
         setBooking({
           id: res.id,
           tourId: '',
@@ -46,7 +50,7 @@ export function ReviewPageClient({ bookingId }: { bookingId: string }) {
           guests: res.details.length,
           totalPrice: Number(res.totalPrice),
           status: res.status as BookingSummary['status'],
-          thumbnailUrl: res.tourSchedule.tour.thumbnailUrl || FALLBACK_THUMBNAIL,
+          thumbnailUrl: resolveImageSrc(res.tourSchedule.tour.thumbnailUrl),
           bookerName: '',
           bookerPhone: '',
           bookerEmail: '',
@@ -72,6 +76,17 @@ export function ReviewPageClient({ bookingId }: { bookingId: string }) {
 
   if (!booking) {
     return <div className="py-16 text-center text-sm text-[#555555]">Đang tải thông tin đơn đặt tour...</div>;
+  }
+
+  if (hasReview) {
+    return (
+      <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-[#555555] shadow-sm">
+        <p className="font-semibold text-[#15355E]">Bạn đã đánh giá đơn đặt tour này rồi.</p>
+        <Link href="/profile/bookings" className="mt-3 inline-block font-semibold text-[#1A73C7] hover:underline">
+          Về lịch sử đặt tour
+        </Link>
+      </div>
+    );
   }
 
   return <ReviewForm booking={booking} bookingId={bookingId} />;

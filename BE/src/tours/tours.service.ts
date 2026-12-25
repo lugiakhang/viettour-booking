@@ -51,6 +51,16 @@ export class ToursService {
     if (query.search?.trim()) {
       qb.andWhere('tour.name ILIKE :search', { search: `%${query.search.trim()}%` });
     }
+    if (query.departureFrom) {
+      // Lịch đã qua không đặt được nên mốc lọc không sớm hơn hôm nay.
+      const today = vnToday();
+      const departureFrom = query.departureFrom > today ? query.departureFrom : today;
+      qb.andWhere(
+        `EXISTS (SELECT 1 FROM tour_schedules s WHERE s."tourId" = tour.id
+           AND s."departureDate" >= :departureFrom AND s."bookedSeats" < s."maxSeats")`,
+        { departureFrom },
+      );
+    }
 
     qb.orderBy('tour.createdAt', 'DESC')
       .skip((page - 1) * limit)

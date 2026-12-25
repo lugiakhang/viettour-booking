@@ -19,6 +19,8 @@ export function TourImage({ src, alt, ...rest }: TourImageProps) {
   return (
     <Image
       {...rest}
+      // Ảnh upload tải thẳng từ API: Next không tối ưu được khi API chạy bằng IP nội bộ (LAN).
+      unoptimized={finalSrc.includes('/uploads/')}
       src={finalSrc}
       alt={alt}
       onError={() => {

@@ -1,3 +1,5 @@
+import { PASSENGER_LABEL } from '@/lib/booking-rules';
+
 export interface PassengerRow {
   id: string;
   fullName: string;
@@ -22,6 +24,8 @@ export function PassengersListSection({
   onRemovePassenger,
   onNoteChange,
 }: PassengersListSectionProps) {
+  const adultCount = passengers.filter((p) => p.type === 'adult').length;
+
   return (
     <>
       <section>
@@ -41,6 +45,9 @@ export function PassengersListSection({
               </span>
 
               <div>
+                <span className="mb-1 inline-block rounded-full bg-[#EAF4FF] px-2 py-0.5 text-[10px] font-bold text-[#1A73C7]">
+                  {PASSENGER_LABEL[passenger.type]}
+                </span>
                 <label className="block text-[11px] font-semibold text-[#15355E]">
                   Họ và tên <span className="text-[#D6372F]">*</span>
                 </label>
@@ -74,7 +81,8 @@ export function PassengersListSection({
               <button
                 type="button"
                 onClick={() => onRemovePassenger(passenger.id)}
-                disabled={passengers.length <= 1}
+                // Đơn phải còn ít nhất 1 người lớn.
+                disabled={passengers.length <= 1 || (passenger.type === 'adult' && adultCount <= 1)}
                 aria-label="Xóa hành khách"
                 className="flex h-8 w-8 items-center justify-center rounded-lg text-sm text-[#D6372F] transition hover:bg-[#FDEAEA] disabled:opacity-30"
               >

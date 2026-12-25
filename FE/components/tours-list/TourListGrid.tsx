@@ -16,6 +16,7 @@ interface TourListGridProps {
   currentPage: number;
   totalPages: number;
   onPageChange: (page: number) => void;
+  emptyMessage?: string;
 }
 
 const formatPrice = (price: number) => `${price.toLocaleString('vi-VN')}đ`;
@@ -27,6 +28,7 @@ export function TourListGrid({
   currentPage,
   totalPages,
   onPageChange,
+  emptyMessage,
 }: TourListGridProps) {
   const { user } = useAuth();
   const router = useRouter();
@@ -65,7 +67,7 @@ export function TourListGrid({
       {tours.length === 0 ? (
         <div className="mt-6 rounded-xl border border-slate-200 bg-white p-10 text-center">
           <p className="text-base font-semibold text-[#15355E]">
-            Không tìm thấy tour phù hợp với bộ lọc hiện tại.
+            {emptyMessage ?? 'Không tìm thấy tour phù hợp với bộ lọc hiện tại.'}
           </p>
           <p className="mt-1 text-sm text-[#777777]">
             Hãy thử thay đổi từ khóa hoặc xóa bớt điều kiện lọc.

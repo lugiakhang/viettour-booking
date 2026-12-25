@@ -69,6 +69,31 @@ npm run dev -- -p 3001   # cổng 3000 đã dành cho backend
 
 Mở http://localhost:3001.
 
+Quên mật khẩu: đồ án chưa gửi email thật, mã đặt lại được ghi ở cửa sổ đang chạy backend (dòng `[GIẢ LẬP EMAIL]`), không hiện trên web.
+
+### Cổng 3000/3001 đang bận
+
+Chọn cổng khác cho backend bằng biến `PORT`, rồi trỏ frontend tới đúng cổng đó (ví dụ backend 3003, frontend 3005):
+
+```bash
+# bash
+cd BE && PORT=3003 npm run start:dev
+cd FE && NEXT_PUBLIC_API_URL=http://localhost:3003 npm run dev -- -p 3005
+```
+
+```powershell
+# PowerShell (mỗi lệnh một cửa sổ)
+cd BE; $env:PORT="3003"; npm run start:dev
+cd FE; $env:NEXT_PUBLIC_API_URL="http://localhost:3003"; npm run dev -- -p 3005
+```
+
+### Mở từ điện thoại hoặc máy khác cùng wifi
+
+1. Xem IP máy đang chạy backend (`ipconfig`, ví dụ `192.168.1.10`).
+2. Đặt `NEXT_PUBLIC_API_URL=http://192.168.1.10:3000` trong `FE/.env.local`. Không để `localhost`, vì máy khác sẽ hiểu `localhost` là chính nó.
+3. Chạy lại frontend. Nếu dùng bản build thì phải `npm run build` lại, vì giá trị này được đóng vào lúc build.
+4. Máy khác mở `http://192.168.1.10:3001`. Nếu không vào được, cho phép Node.js qua tường lửa Windows.
+
 ## Dữ liệu mẫu và tài khoản đăng nhập
 
 Lệnh seed tạo 3 tài khoản (mật khẩu đều là `Test@123`):

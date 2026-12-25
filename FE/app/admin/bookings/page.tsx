@@ -15,8 +15,8 @@ import {
   type ProofReviewStatus,
 } from '@/components/admin-bookings/booking-actions';
 import { formatDateTimeVN, formatDateVN } from '@/components/admin-bookings/format';
+import { todayVn } from '@/lib/tour-adapter';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
 /** Sự kiện cho AdminShell biết số đơn chờ duyệt (chuông) có thể đã đổi. */
 const BOOKINGS_CHANGED_EVENT = 'viettour:bookings-changed';
 const VALID_STATUSES = ['pending', 'confirmed', 'completed', 'rejected', 'cancelled'];
@@ -30,6 +30,9 @@ interface BookingApiResponse {
   note: string | null;
   createdAt: string;
   user: { fullName: string; phone: string | null; email: string } | null;
+  contactName: string | null;
+  contactPhone: string | null;
+  contactEmail: string | null;
   tourSchedule: { departureDate: string; tour: { name: string } } | null;
   details: { id: string; passengerName: string; passengerType: AdminBookingPassenger['type'] }[];
   paymentProof: { id: string; imageUrl: string; reviewStatus: ProofReviewStatus } | null;
@@ -72,18 +75,21 @@ const toItem = (b: BookingApiResponse): AdminBookingItem => ({
   id: b.id,
   bookingCode: b.bookingCode,
   tourName: b.tourSchedule?.tour.name ?? '—',
-  bookerName: b.user?.fullName ?? '—',
-  bookerPhone: b.user?.phone ?? '—',
-  bookerEmail: b.user?.email ?? '—',
+  // Đơn cũ không lưu thông tin người đặt thì lấy theo tài khoản.
+  bookerName: b.contactName ?? b.user?.fullName ?? '—',
+  bookerPhone: b.contactPhone ?? b.user?.phone ?? '—',
+  bookerEmail: b.contactEmail ?? b.user?.email ?? '—',
+  accountEmail: b.user?.email ?? '—',
   note: b.note ?? '',
   createdAtLabel: formatDateTimeVN(b.createdAt),
   departureDate: b.tourSchedule ? formatDateVN(b.tourSchedule.departureDate) : '—',
+  departureDay: b.tourSchedule?.departureDate.slice(0, 10) ?? '',
   guests: b.details.length,
   infants: b.details.filter((d) => d.passengerType === 'infant').length,
   passengers: b.details.map((d) => ({ name: d.passengerName, type: d.passengerType })),
   totalPrice: Number(b.totalPrice),
   status: b.status,
-  paymentProofUrl: b.paymentProof ? `${API_BASE_URL}${b.paymentProof.imageUrl}` : null,
+  paymentProofUrl: b.paymentProof?.imageUrl ?? null,
   paymentProofId: b.paymentProof?.id ?? null,
   paymentProofStatus: b.paymentProof?.reviewStatus ?? null,
 });
@@ -114,6 +120,21 @@ export default function AdminBookingsPage() {
   const [confirming, setConfirming] = useState<PendingConfirm | null>(null);
   const inFlightRef = useRef<Set<string>>(new Set());
   const [reloadToken, setReloadToken] = useState(0);
+
+  // Mở đúng 1 đơn từ dashboard (?view=<id>&code=<mã đơn>).
+  const viewParam = searchParams.get('view');
+  const [prevViewParam, setPrevViewParam] = useState<string | null>(null);
+  if (prevViewParam !== viewParam) {
+    setPrevViewParam(viewParam);
+    if (viewParam) {
+      const code = searchParams.get('code') ?? '';
+      setSearch(code);
+      setDebouncedSearch(code);
+      setFrom('');
+      setTo('');
+      setViewingId(viewParam);
+    }
+  }
 
   const invalidRange = Boolean(from && to && from > to);
   const filterKey = `${status}|${from}|${to}|${debouncedSearch}`;
@@ -189,6 +210,12 @@ export default function AdminBookingsPage() {
     router.replace(value ? `/admin/bookings?status=${value}` : '/admin/bookings');
   };
 
+  const closeViewing = () => {
+    setViewingId(null);
+    // Bỏ ?view= để bấm "Xem" lại cùng đơn ở dashboard vẫn mở được.
+    if (viewParam) router.replace(status ? `/admin/bookings?status=${status}` : '/admin/bookings');
+  };
+
   const viewing = useMemo(
     () => (viewingId ? (bookings.find((b) => b.id === viewingId) ?? null) : null),
     [bookings, viewingId],
@@ -220,7 +247,7 @@ export default function AdminBookingsPage() {
       });
     } finally {
       // Trạng thái trên màn hình có thể đã cũ (tab khác/khách vừa hủy): luôn tải lại để khớp với hệ thống.
-      setViewingId(null);
+      closeViewing();
       setReloadToken((t) => t + 1);
       window.dispatchEvent(new CustomEvent(BOOKINGS_CHANGED_EVENT));
       inFlightRef.current.delete(booking.id);
@@ -285,6 +312,31 @@ export default function AdminBookingsPage() {
         message: 'Biên lai hiện tại đã bị đánh dấu không hợp lệ và khách chưa tải lại. Vẫn duyệt đơn?',
         confirmLabel: 'Vẫn duyệt',
         tone: 'primary',
+        run,
+      });
+      return;
+    }
+    if (next === 'rejected') {
+      setConfirming({
+        booking,
+        title: `Từ chối đơn ${booking.bookingCode}?`,
+        message: 'Đơn sẽ bị từ chối và số chỗ được trả lại cho lịch khởi hành. Không thể hoàn tác.',
+        confirmLabel: 'Từ chối đơn',
+        tone: 'danger',
+        run,
+      });
+      return;
+    }
+    if (next === 'completed') {
+      const notDeparted = booking.departureDay > todayVn();
+      setConfirming({
+        booking,
+        title: `Hoàn thành đơn ${booking.bookingCode}?`,
+        message: notDeparted
+          ? `Cảnh báo: chưa tới ngày khởi hành (${booking.departureDate}). Vẫn chuyển đơn sang hoàn thành? Không thể hoàn tác.`
+          : 'Đơn sẽ chuyển sang hoàn thành. Không thể hoàn tác.',
+        confirmLabel: 'Hoàn thành',
+        tone: notDeparted ? 'danger' : 'primary',
         run,
       });
       return;
@@ -414,7 +466,7 @@ export default function AdminBookingsPage() {
         <BookingProofModal
           booking={viewing}
           pendingId={pendingId}
-          onClose={() => setViewingId(null)}
+          onClose={closeViewing}
           onAction={requestAction}
           onRejectProof={requestRejectProof}
         />

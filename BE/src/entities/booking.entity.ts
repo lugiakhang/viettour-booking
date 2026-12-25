@@ -45,6 +45,16 @@ export class Booking {
   @Column({ type: 'text', nullable: true })
   note: string;
 
+  // Người đặt khai ở form (có thể đặt hộ). Đơn cũ để trống, giao diện lùi về thông tin tài khoản.
+  @Column({ type: 'varchar', nullable: true })
+  contactName: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  contactPhone: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  contactEmail: string | null;
+
   @OneToMany(() => BookingDetail, (detail) => detail.booking)
   details: BookingDetail[];
 

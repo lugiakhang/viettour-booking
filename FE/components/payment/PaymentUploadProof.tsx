@@ -3,15 +3,19 @@
 import Image from 'next/image';
 import { useRef, useState } from 'react';
 import { getAuthToken } from '@/lib/api';
+import { checkImageFile, toUploadError, UploadError } from '@/lib/upload';
 import { UploadIcon, CheckCircleIcon, ImageIcon } from '../auth/icons';
 
 type UploadState = 'idle' | 'uploading' | 'done' | 'error';
 
 interface PaymentUploadProofProps {
   bookingId: string;
+  /** Tình trạng biên lai đã gửi trước đó (null = chưa gửi). */
+  proofStatus: 'pending' | 'approved' | 'rejected' | null;
+  onUploaded: () => void;
 }
 
-export function PaymentUploadProof({ bookingId }: PaymentUploadProofProps) {
+export function PaymentUploadProof({ bookingId, proofStatus, onUploaded }: PaymentUploadProofProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [fileName, setFileName] = useState('');
@@ -20,6 +24,13 @@ export function PaymentUploadProof({ bookingId }: PaymentUploadProofProps) {
 
   const handleFile = async (file: File | undefined) => {
     if (!file) return;
+    const invalid = checkImageFile(file);
+    if (invalid) {
+      setPreview(null);
+      setErrorMessage(invalid);
+      setState('error');
+      return;
+    }
     setFileName(file.name);
     setPreview(URL.createObjectURL(file));
     setState('uploading');
@@ -37,14 +48,13 @@ export function PaymentUploadProof({ bookingId }: PaymentUploadProofProps) {
       });
 
       if (!res.ok) {
-        const data = await res.json().catch(() => null);
-        const message = data?.message ?? `Tải ảnh thất bại (HTTP ${res.status})`;
-        throw new Error(Array.isArray(message) ? message.join(', ') : message);
+        throw await toUploadError(res, 'Tải ảnh biên lai thất bại, vui lòng thử lại.');
       }
 
       setState('done');
+      onUploaded();
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Tải ảnh biên lai thất bại, vui lòng thử lại');
+      setErrorMessage(err instanceof UploadError ? err.message : 'Tải ảnh biên lai thất bại, vui lòng thử lại.');
       setState('error');
     }
   };
@@ -66,8 +76,27 @@ export function PaymentUploadProof({ bookingId }: PaymentUploadProofProps) {
         type="file"
         accept="image/*"
         className="hidden"
-        onChange={(e) => void handleFile(e.target.files?.[0])}
+        onChange={(e) => {
+          void handleFile(e.target.files?.[0]);
+          e.target.value = '';
+        }}
       />
+
+      {state === 'idle' && proofStatus === 'pending' && (
+        <div data-testid="proof-notice" className="mt-4 rounded-lg bg-[#EAF4FF] px-4 py-2.5 text-xs font-semibold text-[#1A73C7]">
+          Bạn đã gửi biên lai, đang chờ nhân viên kiểm tra. Có thể chọn ảnh khác nếu muốn thay.
+        </div>
+      )}
+      {state === 'idle' && proofStatus === 'rejected' && (
+        <div data-testid="proof-notice" className="mt-4 rounded-lg bg-[#FDEAEA] px-4 py-2.5 text-xs font-semibold text-[#D6372F]">
+          Biên lai đã gửi không hợp lệ, vui lòng tải lại ảnh biên lai khác.
+        </div>
+      )}
+      {state === 'error' && !preview && (
+        <div role="alert" className="mt-4 rounded-lg bg-[#FDEAEA] px-4 py-2.5 text-xs font-semibold text-[#D6372F]">
+          {errorMessage}
+        </div>
+      )}
 
       {!preview ? (
         <button

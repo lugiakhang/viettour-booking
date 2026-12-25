@@ -14,14 +14,19 @@ export interface AdminBookingItem {
   bookerName: string;
   bookerPhone: string;
   bookerEmail: string;
+  /** Email tài khoản đã tạo đơn (khác email người đặt khi đặt hộ). */
+  accountEmail: string;
   note: string;
   createdAtLabel: string;
   departureDate: string;
+  /** `YYYY-MM-DD`, để so với hôm nay. */
+  departureDay: string;
   guests: number;
   infants: number;
   passengers: AdminBookingPassenger[];
   totalPrice: number;
   status: BookingStatus;
+  /** Đường dẫn BE lưu; ảnh tải qua API có đăng nhập, giá trị đổi khi khách tải lại. */
   paymentProofUrl: string | null;
   paymentProofId: string | null;
   paymentProofStatus: ProofReviewStatus | null;

@@ -90,7 +90,7 @@ export function PaymentQrSection({ bookingCode, qrDataUrl, bankInfo }: PaymentQr
         <CheckCircleIcon className="mt-0.5 h-4 w-4 shrink-0" />
         <span>
           Vui lòng chuyển khoản đúng nội dung để hệ thống xác nhận nhanh hơn. Sau khi chuyển khoản, hãy tải ảnh biên
-          lai lên bên dưới để nhân viên duyệt đơn.
+          lai lên ở khung &quot;Tải lên ảnh biên lai chuyển khoản&quot; để nhân viên duyệt đơn.
         </span>
       </div>
     </div>

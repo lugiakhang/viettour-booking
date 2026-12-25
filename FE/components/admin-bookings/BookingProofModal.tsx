@@ -11,6 +11,7 @@ import {
   type BookingNextStatus,
 } from './booking-actions';
 import { ACTION_STYLE } from './AdminBookingsTable';
+import { useProofImage } from './use-proof-image';
 
 interface BookingProofModalProps {
   readonly booking: AdminBookingItem;
@@ -30,6 +31,7 @@ export function BookingProofModal({
   onRejectProof,
 }: BookingProofModalProps) {
   const [imageBroken, setImageBroken] = useState(false);
+  const proof = useProofImage(booking.id, booking.paymentProofUrl);
   const isPending = pendingId === booking.id;
   const actions = availableActions(booking.status);
   // FR-23: biên lai đang chờ kiểm tra của đơn chờ duyệt thì nhân viên đánh dấu được hợp lệ / không hợp lệ.
@@ -77,21 +79,21 @@ export function BookingProofModal({
         </div>
 
         <div className="space-y-4 overflow-y-auto p-6">
-          {booking.paymentProofUrl && !imageBroken ? (
+          {proof.url && !imageBroken ? (
             <div>
               <div
                 data-testid="proof-scroll"
                 className="max-h-[48vh] overflow-y-auto rounded-xl border border-slate-200 bg-slate-50"
               >
                 <a
-                  href={booking.paymentProofUrl}
+                  href={proof.url}
                   target="_blank"
                   rel="noopener noreferrer"
                   title="Bấm để mở ảnh gốc ở tab mới"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={booking.paymentProofUrl}
+                    src={proof.url}
                     alt="Ảnh biên lai chuyển khoản"
                     className="mx-auto block h-auto w-full object-contain"
                     onError={() => setImageBroken(true)}
@@ -104,9 +106,11 @@ export function BookingProofModal({
             </div>
           ) : (
             <div className="flex h-40 w-full items-center justify-center rounded-xl border border-slate-200 text-xs text-[#777777]">
-              {booking.paymentProofUrl
-                ? 'Không tải được ảnh biên lai'
-                : 'Khách chưa upload ảnh biên lai'}
+              {!booking.paymentProofUrl
+                ? 'Khách chưa upload ảnh biên lai'
+                : proof.failed || imageBroken
+                  ? 'Không tải được ảnh biên lai'
+                  : 'Đang tải ảnh biên lai...'}
             </div>
           )}
 
@@ -135,9 +139,15 @@ export function BookingProofModal({
               <p className="break-words font-bold text-[#333333]">{booking.bookerPhone}</p>
             </div>
             <div className="col-span-2 min-w-0">
-              <p className="text-[#777777]">Email tài khoản đặt</p>
+              <p className="text-[#777777]">Email người đặt</p>
               <p className="break-all font-bold text-[#333333]">{booking.bookerEmail}</p>
             </div>
+            {booking.accountEmail !== booking.bookerEmail && (
+              <div className="col-span-2 min-w-0">
+                <p className="text-[#777777]">Email tài khoản đặt</p>
+                <p className="break-all font-bold text-[#333333]">{booking.accountEmail}</p>
+              </div>
+            )}
             <div>
               <p className="text-[#777777]">Ngày khởi hành</p>
               <p className="font-bold text-[#333333]">{booking.departureDate}</p>
