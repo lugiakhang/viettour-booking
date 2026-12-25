@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { apiFetch, ApiError } from '@/lib/api';
-import { FALLBACK_THUMBNAIL } from '@/lib/tour-adapter';
+import { resolveImageSrc } from '@/lib/tour-adapter';
 import { useAuth } from '@/lib/auth-context';
 import { formatDateVN } from '@/components/admin-bookings/format';
 import type { BookingSummary } from '@/types/booking';
@@ -13,12 +13,18 @@ import { PaymentQrSection, type PaymentQrBankInfo } from './PaymentQrSection';
 import { PaymentUploadProof } from './PaymentUploadProof';
 
 
+type ProofStatus = 'pending' | 'approved' | 'rejected';
+
 interface ApiBookingDetail {
   id: string;
   bookingCode: string;
   totalPrice: string | number;
   status: string;
   user: { fullName: string; email: string; phone: string | null };
+  contactName: string | null;
+  contactPhone: string | null;
+  contactEmail: string | null;
+  paymentProof: { reviewStatus: ProofStatus } | null;
   tourSchedule: {
     departureDate: string;
     tour: { name: string; thumbnailUrl: string | null };
@@ -46,12 +52,13 @@ export function PaymentPageClient({ bookingId }: { bookingId: string }) {
   const [booking, setBooking] = useState<BookingSummary | null>(null);
   const [qr, setQr] = useState<ApiPaymentQr | null>(null);
   const [orderStatus, setOrderStatus] = useState<string>('pending');
+  const [proofStatus, setProofStatus] = useState<ProofStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (isAuthLoading) return;
     if (!user) {
-      router.push(`/dang-nhap?redirect=/thanh-toan/${bookingId}`);
+      router.push(`/dang-nhap?redirect=${encodeURIComponent(`/thanh-toan/${bookingId}`)}`);
       return;
     }
 
@@ -71,10 +78,11 @@ export function PaymentPageClient({ bookingId }: { bookingId: string }) {
           guests: bookingRes.details.length,
           totalPrice: Number(bookingRes.totalPrice),
           status: bookingRes.status as BookingSummary['status'],
-          thumbnailUrl: bookingRes.tourSchedule.tour.thumbnailUrl || FALLBACK_THUMBNAIL,
-          bookerName: bookingRes.user.fullName,
-          bookerPhone: bookingRes.user.phone ?? '',
-          bookerEmail: bookingRes.user.email,
+          thumbnailUrl: resolveImageSrc(bookingRes.tourSchedule.tour.thumbnailUrl),
+          // Đơn cũ không lưu thông tin người đặt thì lấy theo tài khoản.
+          bookerName: bookingRes.contactName ?? bookingRes.user.fullName,
+          bookerPhone: bookingRes.contactPhone ?? bookingRes.user.phone ?? '',
+          bookerEmail: bookingRes.contactEmail ?? bookingRes.user.email,
           bankName: qrRes.bankInfo.bankId,
           bankAccountNumber: qrRes.bankInfo.accountNo,
           bankAccountName: qrRes.bankInfo.accountName,
@@ -82,6 +90,7 @@ export function PaymentPageClient({ bookingId }: { bookingId: string }) {
         });
         setQr(qrRes);
         setOrderStatus(bookingRes.status);
+        setProofStatus(bookingRes.paymentProof?.reviewStatus ?? null);
       })
       .catch((err) => {
         if (cancelled) return;
@@ -134,7 +143,13 @@ export function PaymentPageClient({ bookingId }: { bookingId: string }) {
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[1fr_1fr] lg:items-start">
         <div className="space-y-6">
           <PaymentOrderSummary booking={booking} />
-          {isPendingOrder && <PaymentUploadProof bookingId={bookingId} />}
+          {isPendingOrder && (
+            <PaymentUploadProof
+              bookingId={bookingId}
+              proofStatus={proofStatus}
+              onUploaded={() => setProofStatus('pending')}
+            />
+          )}
         </div>
         {isPendingOrder && (
           <PaymentQrSection bookingCode={qr.bookingCode} qrDataUrl={qr.qrDataUrl} bankInfo={qr.bankInfo} />

@@ -10,7 +10,6 @@ export function ForgotPasswordForm() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
-  const [resetToken, setResetToken] = useState('');
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -21,12 +20,11 @@ export function ForgotPasswordForm() {
     }
     setLoading(true);
     try {
-      const res = await apiFetch<{ message: string; resetToken: string }>('/auth/forgot-password', {
+      await apiFetch('/auth/forgot-password', {
         method: 'POST',
         body: { email: email.trim() },
         skipAuth: true,
       });
-      setResetToken(res.resetToken);
       setSent(true);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Không thể kết nối tới máy chủ. Vui lòng thử lại.');
@@ -43,18 +41,16 @@ export function ForgotPasswordForm() {
         </div>
         <h3 className="mt-3 text-base font-bold text-[#15355E]">Đã tạo yêu cầu đặt lại mật khẩu</h3>
         <p className="mt-1.5 text-sm text-[#555555]">
-          Email <span className="font-semibold text-[#15355E]">{email}</span> tồn tại trong hệ thống. Đồ án chưa tích
-          hợp gửi email SMTP thật nên mã đặt lại được hiển thị trực tiếp bên dưới (giả lập gửi mail):
-        </p>
-        <p className="mt-3 break-all rounded-lg bg-slate-50 px-4 py-2.5 font-mono text-xs text-[#15355E]">
-          {resetToken}
+          Mã đặt lại cho <span className="font-semibold text-[#15355E]">{email}</span> đã được gửi (giả lập). Đồ án
+          chưa gửi email thật nên mã được ghi ở cửa sổ đang chạy backend, dòng &quot;[GIẢ LẬP EMAIL]&quot;. Mã có hiệu
+          lực 15 phút.
         </p>
         <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
           <Link
-            href={`/dat-lai-mat-khau?token=${resetToken}`}
+            href="/dat-lai-mat-khau"
             className="inline-block rounded-xl bg-[#F97316] px-6 py-2.5 text-sm font-bold text-white shadow hover:bg-[#ea660c]"
           >
-            Đặt lại mật khẩu ngay
+            Nhập mã đặt lại
           </Link>
           <Link
             href="/dang-nhap"

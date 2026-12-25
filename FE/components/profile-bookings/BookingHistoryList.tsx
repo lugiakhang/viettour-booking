@@ -4,7 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { apiFetch, ApiError } from '@/lib/api';
-import { FALLBACK_THUMBNAIL } from '@/lib/tour-adapter';
+import { resolveImageSrc } from '@/lib/tour-adapter';
 import { formatDateVN } from '@/components/admin-bookings/format';
 
 type OrderStatus = 'pending' | 'confirmed' | 'rejected' | 'cancelled' | 'completed';
@@ -20,6 +20,7 @@ interface BookingHistoryItem {
   status: OrderStatus;
   statusNote?: string;
   thumbnailUrl: string;
+  hasReview: boolean;
 }
 
 interface ApiMyBooking {
@@ -32,6 +33,7 @@ interface ApiMyBooking {
     tour: { id: string; name: string; thumbnailUrl: string | null };
   };
   details: { id: string }[];
+  hasReview: boolean;
   paymentProof: { reviewStatus: 'pending' | 'approved' | 'rejected' } | null;
 }
 
@@ -101,7 +103,8 @@ export function BookingHistoryList() {
       totalPrice: Number(b.totalPrice),
       status: b.status,
       statusNote: b.status === 'pending' ? pendingNote(b.paymentProof) : undefined,
-      thumbnailUrl: b.tourSchedule.tour.thumbnailUrl || FALLBACK_THUMBNAIL,
+      thumbnailUrl: resolveImageSrc(b.tourSchedule.tour.thumbnailUrl),
+      hasReview: b.hasReview,
     }));
 
   useEffect(() => {
@@ -152,7 +155,7 @@ export function BookingHistoryList() {
     try {
       await apiFetch(`/bookings/${bookingId}/cancel`, { method: 'PATCH' });
       setBookings((prev) =>
-        prev.map((b) => (b.id === bookingId ? { ...b, status: 'cancelled' } : b)),
+        prev.map((b) => (b.id === bookingId ? { ...b, status: 'cancelled', statusNote: undefined } : b)),
       );
     } catch (err) {
       alert(err instanceof ApiError ? err.message : 'Hủy đơn thất bại, vui lòng thử lại.');
@@ -316,7 +319,10 @@ export function BookingHistoryList() {
                     <span>{cancellingId === booking.id ? 'Đang hủy...' : 'Hủy đơn'}</span>
                   </button>
                 )}
-                {booking.status === 'completed' && (
+                {booking.status === 'completed' && booking.hasReview && (
+                  <span className="px-1 text-xs font-semibold text-[#777777]">Đã đánh giá</span>
+                )}
+                {booking.status === 'completed' && !booking.hasReview && (
                   <Link
                     href={`/danh-gia/${booking.id}`}
                     className="inline-flex items-center gap-1 rounded-lg bg-[#F6A609] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#dc940a]"

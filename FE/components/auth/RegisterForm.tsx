@@ -1,12 +1,15 @@
 'use client';
 
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { useAuth, ApiError } from '@/lib/auth-context';
+import { safeRedirect } from '@/lib/redirect';
 import { MailIcon, LockIcon, UserIcon, PhoneIcon, EyeIcon, EyeOffIcon } from './icons';
 
 export function RegisterForm() {
   const { register } = useAuth();
+  const redirect = safeRedirect(useSearchParams().get('redirect'));
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -64,10 +67,10 @@ export function RegisterForm() {
           Tài khoản của bạn đã được tạo và đăng nhập tự động.
         </p>
         <Link
-          href="/"
+          href={redirect}
           className="mt-4 inline-block rounded-xl bg-[#F97316] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#ea660c]"
         >
-          Về trang chủ
+          {redirect === '/' ? 'Về trang chủ' : 'Tiếp tục'}
         </Link>
       </div>
     );
@@ -170,11 +173,11 @@ export function RegisterForm() {
         />
         <span>
           Tôi đồng ý với{' '}
-          <Link href="/dieu-khoan-su-dung" className="font-semibold text-[#1A73C7] hover:underline">
+          <Link href="/dieu-khoan-su-dung" target="_blank" className="font-semibold text-[#1A73C7] hover:underline">
             Điều khoản sử dụng
           </Link>{' '}
           và{' '}
-          <Link href="/chinh-sach-bao-mat" className="font-semibold text-[#1A73C7] hover:underline">
+          <Link href="/chinh-sach-bao-mat" target="_blank" className="font-semibold text-[#1A73C7] hover:underline">
             Chính sách bảo mật
           </Link>{' '}
           của VietTour.
@@ -197,7 +200,9 @@ export function RegisterForm() {
 
       <p className="text-center text-xs text-[#555555]">
         Đã có tài khoản?{' '}
-        <Link href="/dang-nhap" className="font-bold text-[#F97316] hover:underline">
+        <Link
+          href={redirect === '/' ? '/dang-nhap' : `/dang-nhap?redirect=${encodeURIComponent(redirect)}`}
+          className="font-bold text-[#F97316] hover:underline">
           Đăng nhập
         </Link>
       </p>

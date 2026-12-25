@@ -1,7 +1,6 @@
 'use client';
 
 import { TourImage } from '@/components/tour-detail/TourImage';
-import { useState } from 'react';
 import type { TourDetail, TourScheduleOption } from '@/types/tour';
 
 interface OrderSummarySidebarProps {
@@ -21,27 +20,11 @@ export function OrderSummarySidebar({
   childrenCount,
   infants,
 }: OrderSummarySidebarProps) {
-  const [coupon, setCoupon] = useState('');
-  const [discountAmount, setDiscountAmount] = useState(0);
-  const [couponMessage, setCouponMessage] = useState('');
-
   const adultUnit = schedule?.priceOverride ?? tour.price;
   const childUnit = Math.round(adultUnit * 0.7);
   const adultTotal = adults * adultUnit;
   const childTotal = childrenCount * childUnit;
-  const grandTotal = Math.max(0, adultTotal + childTotal - discountAmount);
-
-  const handleApplyCoupon = () => {
-    const code = coupon.trim().toUpperCase();
-    if (!code) return;
-    if (code === 'VIETTOUR100' || code === 'GIAM100K') {
-      setDiscountAmount(100000);
-      setCouponMessage('Áp dụng mã giảm 100.000đ thành công!');
-    } else {
-      setDiscountAmount(0);
-      setCouponMessage('Mã giảm giá chưa hợp lệ (thử: VIETTOUR100)');
-    }
-  };
+  const grandTotal = adultTotal + childTotal;
 
   return (
     <aside className="sticky top-20 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-md">
@@ -106,40 +89,7 @@ export function OrderSummarySidebar({
               <span>Em bé (&lt; 2 tuổi) × {infants}</span>
               <span className="font-semibold text-[#15355E]">0đ</span>
             </div>
-            {discountAmount > 0 && (
-              <div className="flex items-center justify-between text-[#2E9E52]">
-                <span>Giảm giá voucher</span>
-                <span className="font-semibold">
-                  -{formatPrice(discountAmount)}
-                </span>
-              </div>
-            )}
           </div>
-        </div>
-
-        <div className="mt-4 border-t border-slate-100 pt-4">
-          <p className="text-xs font-bold text-[#15355E]">🎟️ Mã giảm giá</p>
-          <div className="mt-2 flex gap-2">
-            <input
-              type="text"
-              value={coupon}
-              onChange={(e) => setCoupon(e.target.value)}
-              placeholder="Nhập mã giảm giá..."
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs outline-none focus:border-[#1A73C7]"
-            />
-            <button
-              type="button"
-              onClick={handleApplyCoupon}
-              className="shrink-0 rounded-lg bg-[#1A73C7] px-4 py-2 text-xs font-bold text-white hover:bg-[#15355E]"
-            >
-              Áp dụng
-            </button>
-          </div>
-          {couponMessage && (
-            <p className="mt-1.5 text-[11px] text-[#555555]">
-              {couponMessage}
-            </p>
-          )}
         </div>
 
         <div className="mt-4 flex items-center justify-between rounded-xl bg-[#FFF7ED] px-4 py-3">

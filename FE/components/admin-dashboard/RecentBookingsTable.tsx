@@ -3,6 +3,7 @@ import Link from 'next/link';
 type BookingRowStatus = 'pending' | 'confirmed' | 'rejected' | 'cancelled' | 'completed';
 
 export interface RecentBookingRow {
+  id: string;
   code: string;
   customer: string;
   tourName: string;
@@ -88,7 +89,7 @@ export function RecentBookingsTable({ bookings }: RecentBookingsTableProps) {
                   </td>
                   <td className="px-3 py-3 text-right">
                     <Link
-                      href="/admin/bookings"
+                      href={`/admin/bookings?view=${row.id}&code=${encodeURIComponent(row.code)}`}
                       className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-[#1A73C7]/30 bg-[#EAF4FF] px-3 py-1 font-semibold text-[#1A73C7] hover:bg-[#dbeafe]"
                     >
                       <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor">

@@ -6,6 +6,8 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Res,
+  StreamableFile,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -13,18 +15,17 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
-import { extname, join } from 'node:path';
+import type { Response } from 'express';
+import { extname } from 'node:path';
 import { mkdirSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
-import { PaymentsService } from './payments.service.js';
+import { PaymentsService, PROOF_UPLOAD_DIR as uploadDir } from './payments.service.js';
 import { ReviewPaymentProofDto } from './dto/review-payment-proof.dto.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../auth/guards/roles.guard.js';
 import { Roles } from '../auth/decorators/roles.decorator.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import { UserRole } from '../entities/user.entity.js';
-
-const uploadDir = join(process.cwd(), 'uploads', 'payment-proofs');
 
 @UseGuards(JwtAuthGuard)
 @Controller()
@@ -37,6 +38,17 @@ export class PaymentsController {
     @CurrentUser() user: { id: string; role: UserRole },
   ) {
     return this.paymentsService.generatePaymentQr(bookingId, user);
+  }
+
+  @Get('bookings/:id/payment-proof/image')
+  async getPaymentProofImage(
+    @Param('id', ParseUUIDPipe) bookingId: string,
+    @CurrentUser() user: { id: string; role: UserRole },
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { stream, type } = await this.paymentsService.getPaymentProofImage(bookingId, user);
+    res.set({ 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' });
+    return new StreamableFile(stream, { type });
   }
 
   @Post('bookings/:id/payment-proof')

@@ -4,6 +4,7 @@ import Image from 'next/image';
 import { useRef, useState, type FormEvent } from 'react';
 import type { BookingSummary } from '@/types/booking';
 import { apiFetch, ApiError, getAuthToken } from '@/lib/api';
+import { checkImageFile, toUploadError, UploadError } from '@/lib/upload';
 import { StarFilledIcon, StarOutlineIcon, UploadIcon, CheckCircleIcon } from '../auth/icons';
 
 const RATING_LABELS = ['Rất tệ', 'Tệ', 'Bình thường', 'Hài lòng', 'Tuyệt vời'];
@@ -31,7 +32,10 @@ export function ReviewForm({ booking, bookingId }: ReviewFormProps) {
 
   const handleAddPhotos = (files: FileList | null) => {
     if (!files) return;
-    const added = Array.from(files)
+    const selected = Array.from(files);
+    setError(selected.map(checkImageFile).find(Boolean) ?? '');
+    const added = selected
+      .filter((file) => !checkImageFile(file))
       .slice(0, 4 - photos.length)
       .map((file) => ({ file, previewUrl: URL.createObjectURL(file) }));
     setPhotos((prev) => [...prev, ...added]);
@@ -46,7 +50,7 @@ export function ReviewForm({ booking, bookingId }: ReviewFormProps) {
       headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       body: formData,
     });
-    if (!res.ok) throw new Error('Tải ảnh lên thất bại');
+    if (!res.ok) throw await toUploadError(res, 'Tải ảnh lên thất bại, vui lòng thử lại.');
     const data: { url: string } = await res.json();
     return data.url;
   };
@@ -67,7 +71,11 @@ export function ReviewForm({ booking, bookingId }: ReviewFormProps) {
       });
       setSubmitted(true);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Gửi đánh giá thất bại, vui lòng thử lại');
+      setError(
+        err instanceof ApiError || err instanceof UploadError
+          ? err.message
+          : 'Gửi đánh giá thất bại, vui lòng thử lại',
+      );
     } finally {
       setLoading(false);
     }
@@ -150,7 +158,10 @@ export function ReviewForm({ booking, bookingId }: ReviewFormProps) {
           accept="image/*"
           multiple
           className="hidden"
-          onChange={(e) => handleAddPhotos(e.target.files)}
+          onChange={(e) => {
+            handleAddPhotos(e.target.files);
+            e.target.value = '';
+          }}
         />
         <div className="mt-2 flex flex-wrap gap-3">
           {photos.map((photo, idx) => (

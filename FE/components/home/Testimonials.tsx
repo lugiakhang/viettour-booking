@@ -1,12 +1,10 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { apiFetch, resolveMediaUrl } from '@/lib/api';
+import { ReviewerAvatar } from '@/components/tour-detail/ReviewerAvatar';
 import type { TestimonialItem } from '@/types/tour';
-
-const FALLBACK_AVATAR = 'https://i.pravatar.cc/100?u=viettour-fallback';
 
 interface ApiRecentReview {
   id: string;
@@ -14,22 +12,6 @@ interface ApiRecentReview {
   comment: string | null;
   user: { id: string; fullName: string; avatarUrl: string | null } | null;
   tour: { id: string; name: string } | null;
-}
-
-// Ảnh đại diện do người dùng tải lên có thể đã bị xóa khỏi máy chủ: lỗi tải thì dùng ảnh dự phòng.
-function TestimonialAvatar({ src, alt }: { src: string; alt: string }) {
-  const [failed, setFailed] = useState(false);
-  return (
-    <Image
-      src={failed ? FALLBACK_AVATAR : src}
-      alt={alt}
-      width={56}
-      height={56}
-      unoptimized
-      onError={() => setFailed(true)}
-      className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-[#EAF4FF]"
-    />
-  );
 }
 
 export function Testimonials() {
@@ -48,7 +30,7 @@ export function Testimonials() {
             location: r.tour?.name ?? '',
             rating: r.rating,
             quote: r.comment ?? '',
-            avatarUrl: resolveMediaUrl(r.user?.avatarUrl) ?? FALLBACK_AVATAR,
+            avatarUrl: resolveMediaUrl(r.user?.avatarUrl) ?? '',
           })),
         );
       })
@@ -104,7 +86,7 @@ export function Testimonials() {
               key={item.id}
               className="flex items-start gap-4 rounded-xl border border-slate-100 bg-white p-5 shadow-sm"
             >
-              <TestimonialAvatar src={item.avatarUrl} alt={item.name} />
+              <ReviewerAvatar src={item.avatarUrl} name={item.name} className="h-14 w-14 ring-2 ring-[#EAF4FF]" />
               <div>
                 <div className="flex items-center gap-0.5 text-sm text-[#F6A609]">
                   {Array.from({ length: item.rating }).map((_, idx) => (

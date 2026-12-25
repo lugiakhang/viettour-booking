@@ -62,7 +62,7 @@ export class UsersService {
   }
 
   async adminUpdate(id: string, dto: AdminUpdateUserDto) {
-    // Một câu UPDATE ... RETURNING chỉ đụng đúng cột được gửi lên (không đọc-sửa-ghi cả dòng), nên hai
+    // Một câu UPDATE chỉ đụng đúng cột được gửi lên (không đọc-sửa-ghi cả dòng), nên hai
     // yêu cầu chạy song song không ghi đè cột của nhau, và phản hồi luôn là trạng thái SAU khi lưu
     // do chính yêu cầu này ghi (không phải bản cũ đọc trước đó).
     const changes: Partial<Pick<User, 'role' | 'isActive'>> = {};
@@ -73,19 +73,16 @@ export class UsersService {
       return this.findOne(id);
     }
 
-    const result = await this.userRepository
-      .createQueryBuilder()
-      .update(User)
-      .set(changes)
-      .where('id = :id', { id })
-      .returning('*')
-      .execute();
-
-    const row = (result.raw as Array<Record<string, unknown>>)[0];
-    if (!row) {
+    // Đọc lại bằng repository (không dùng RETURNING thô) để cột `date` không bị lùi 1 ngày. Cùng một
+    // giao dịch nên dòng còn bị khóa: yêu cầu song song không chen vào giữa lúc ghi và lúc đọc.
+    const user = await this.userRepository.manager.transaction(async (manager) => {
+      await manager.createQueryBuilder().update(User).set(changes).where('id = :id', { id }).execute();
+      return manager.findOne(User, { where: { id } });
+    });
+    if (!user) {
       throw new NotFoundException('Người dùng không tồn tại');
     }
-    return this.sanitizeUser(this.userRepository.create(row as Partial<User>));
+    return this.sanitizeUser(user);
   }
 
   async remove(id: string, currentUserId: string) {

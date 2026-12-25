@@ -13,7 +13,8 @@ async function TourBookingContent({ params }: TourBookingPageProps) {
   const { id } = await params;
   const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
   const res = await fetch(`${apiBaseUrl}/tours/${id}`, { cache: 'no-store' });
-  if (res.status === 404) {
+  // 400: mã tour sai dạng (vd /tours/abc) cũng là không tìm thấy.
+  if (res.status === 404 || res.status === 400) {
     notFound();
   }
   if (!res.ok) {

@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { AuthLayout } from '@/components/auth/AuthLayout';
 import { LoginForm } from '@/components/auth/LoginForm';
 
@@ -9,7 +10,9 @@ export const metadata = {
 export default function LoginPage() {
   return (
     <AuthLayout title="Đăng nhập" subtitle="Chào mừng bạn quay lại VietTour!">
-      <LoginForm />
+      <Suspense>
+        <LoginForm />
+      </Suspense>
     </AuthLayout>
   );
 }
