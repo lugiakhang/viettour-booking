@@ -14,6 +14,8 @@ export interface AdminTourItem {
   description: string;
   subtitle: string;
   durationLabel: string;
+  /** Lịch trình từng ngày — chỉ có khi mở modal sửa (GET /tours/:id). */
+  itinerary: { title: string; description: string }[];
   /** Tổng số lịch khởi hành (từ `scheduleCount` của GET /tours). */
   scheduleCount: number;
   /** Chi tiết lịch — chỉ có khi mở modal sửa (GET /tours/:id). */

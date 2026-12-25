@@ -19,7 +19,7 @@ import { DataSource } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { User, UserRole } from '../entities/user.entity.js';
 import { Category, Region } from '../entities/category.entity.js';
-import { Tour, TourStatus } from '../entities/tour.entity.js';
+import { Tour, TourStatus, type TourItineraryDay } from '../entities/tour.entity.js';
 import { TourImage } from '../entities/tour-image.entity.js';
 import { TourSchedule } from '../entities/tour-schedule.entity.js';
 import { Booking, BookingStatus } from '../entities/booking.entity.js';
@@ -56,15 +56,20 @@ interface TourSeed {
   durationLabel: string;
   price: number;
   thumbnailUrl: string;
+  /** Ảnh chụp đúng điểm đến của tour (ngoài thumbnailUrl). */
+  gallery: string[];
+  itinerary: TourItineraryDay[];
   categoryIndex: number;
 }
 
-// Ảnh gallery thêm cho mỗi tour (ngoài thumbnailUrl) — để trang chi tiết tour có nhiều hơn 1 ảnh thật.
-const GALLERY_IMAGES = [
-  'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=1200&q=80',
-  'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=1200&q=80',
-  'https://images.unsplash.com/photo-1583417319070-4a69db38a482?auto=format&fit=crop&w=1200&q=80',
-];
+const unsplash = (id: string) =>
+  `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=1200&q=80`;
+const pexels = (id: number) =>
+  `https://images.pexels.com/photos/${id}/pexels-photo-${id}.jpeg?auto=compress&cs=tinysrgb&w=1200`;
+
+const HA_LONG_BAY = unsplash('1528127269322-539801943592');
+const HA_LONG_BOAT = pexels(38116347);
+const HA_LONG_CRUISE = pexels(6348785);
 
 const TOURS: TourSeed[] = [
   {
@@ -74,8 +79,25 @@ const TOURS: TourSeed[] = [
       'Khám phá vịnh Hạ Long bằng du thuyền, ngắm hàng nghìn đảo đá vôi, ghé thăm hang Sửng Sốt và làng chài cổ.',
     durationLabel: '3 ngày 2 đêm',
     price: 3590000,
-    thumbnailUrl:
-      'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=800&q=80',
+    thumbnailUrl: HA_LONG_BAY,
+    gallery: [HA_LONG_BOAT, pexels(38100494)],
+    itinerary: [
+      {
+        title: 'Hà Nội - Hạ Long - Hang Sửng Sốt',
+        description:
+          'Sáng xe đón tại Hà Nội, đi Hạ Long. Trưa lên du thuyền, ăn trưa và ngắm vịnh. Chiều tham quan hang Sửng Sốt, tối nghỉ đêm trên thuyền.',
+      },
+      {
+        title: 'Làng chài - Chèo kayak',
+        description:
+          'Sáng ngắm bình minh trên vịnh, thăm làng chài cổ. Chiều chèo kayak hoặc tắm biển, tối câu mực cùng thuyền viên.',
+      },
+      {
+        title: 'Hạ Long - Hà Nội',
+        description:
+          'Sáng ăn nhẹ, tàu đi qua các đảo đá trên đường về bến. Trưa dùng bữa rồi lên xe về Hà Nội, kết thúc tour.',
+      },
+    ],
     categoryIndex: 0,
   },
   {
@@ -85,8 +107,20 @@ const TOURS: TourSeed[] = [
       'Dạo bước phố cổ Hà Nội, check-in phố đường tàu, thưởng thức ẩm thực đường phố trứ danh.',
     durationLabel: '2 ngày 1 đêm',
     price: 1890000,
-    thumbnailUrl:
-      'https://images.unsplash.com/photo-1583417319070-4a69db38a482?auto=format&fit=crop&w=800&q=80',
+    thumbnailUrl: unsplash('1555921015-5532091f6026'),
+    gallery: [pexels(32105577), pexels(33740950)],
+    itinerary: [
+      {
+        title: 'Hồ Gươm - Phố cổ - Phố đường tàu',
+        description:
+          'Sáng tham quan hồ Hoàn Kiếm, đền Ngọc Sơn và đi bộ phố cổ. Chiều ghé phố đường tàu Phùng Hưng, tối thưởng thức ẩm thực đường phố.',
+      },
+      {
+        title: 'Lăng Bác - Văn Miếu',
+        description:
+          'Sáng viếng Lăng Bác, thăm chùa Một Cột và Văn Miếu - Quốc Tử Giám. Chiều mua đặc sản và kết thúc tour.',
+      },
+    ],
     categoryIndex: 0,
   },
   {
@@ -95,8 +129,30 @@ const TOURS: TourSeed[] = [
     description: 'Trải nghiệm nghỉ dưỡng sang trọng trên du thuyền 5 sao giữa vịnh Hạ Long.',
     durationLabel: '4 ngày 3 đêm',
     price: 7990000,
-    thumbnailUrl:
-      'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=800&q=80',
+    thumbnailUrl: HA_LONG_CRUISE,
+    gallery: [HA_LONG_BAY, HA_LONG_BOAT],
+    itinerary: [
+      {
+        title: 'Hà Nội - Hạ Long - Nhận phòng du thuyền',
+        description:
+          'Xe đón tại Hà Nội, trưa lên du thuyền 5 sao nhận phòng và dùng bữa. Chiều ngắm vịnh, tối ăn tối trên boong.',
+      },
+      {
+        title: 'Hang động - Chèo kayak',
+        description:
+          'Sáng tập thái cực quyền, tham quan hang động. Chiều chèo kayak, tối xem phim ngoài trời hoặc câu mực.',
+      },
+      {
+        title: 'Làng chài - Nghỉ dưỡng',
+        description:
+          'Sáng thăm làng chài bằng thuyền nan. Chiều tự do tắm biển, dùng dịch vụ spa trên thuyền, tối dự tiệc hải sản.',
+      },
+      {
+        title: 'Hạ Long - Hà Nội',
+        description:
+          'Sáng ngắm bình minh, dùng bữa rồi trả phòng. Trưa tàu cập bến, xe đưa về Hà Nội, kết thúc tour.',
+      },
+    ],
     categoryIndex: 0,
   },
   {
@@ -105,8 +161,20 @@ const TOURS: TourSeed[] = [
     description: 'Tham quan Cầu Vàng, làng Pháp Bà Nà Hills và tận hưởng khí hậu mát mẻ trên núi.',
     durationLabel: '2 ngày 1 đêm',
     price: 2490000,
-    thumbnailUrl:
-      'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=800&q=80',
+    thumbnailUrl: unsplash('1559592413-7cec4d0cae2b'),
+    gallery: [pexels(13871565), pexels(30551403)],
+    itinerary: [
+      {
+        title: 'Đà Nẵng - Bà Nà Hills - Cầu Vàng',
+        description:
+          'Sáng đi cáp treo lên Bà Nà Hills, tham quan Cầu Vàng và làng Pháp. Chiều vui chơi trên đỉnh núi, tối về Đà Nẵng nghỉ đêm.',
+      },
+      {
+        title: 'Sơn Trà - Biển Mỹ Khê',
+        description:
+          'Sáng thăm chùa Linh Ứng trên bán đảo Sơn Trà, tắm biển Mỹ Khê. Chiều mua đặc sản và kết thúc tour.',
+      },
+    ],
     categoryIndex: 1,
   },
   {
@@ -115,8 +183,25 @@ const TOURS: TourSeed[] = [
     description: 'Khám phá hệ thống hang động kỳ vĩ tại Vườn quốc gia Phong Nha - Kẻ Bàng.',
     durationLabel: '3 ngày 2 đêm',
     price: 4500000,
-    thumbnailUrl:
-      'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=800&q=80',
+    thumbnailUrl: '/images/tours/phong-nha-dong-thien-duong.jpg',
+    gallery: ['/images/tours/phong-nha-cua-hang.jpg', '/images/tours/phong-nha-thuyen.jpg'],
+    itinerary: [
+      {
+        title: 'Đồng Hới - Phong Nha',
+        description:
+          'Xe đón tại Đồng Hới, đi Phong Nha nhận phòng. Chiều đi thuyền trên sông Son vào động Phong Nha.',
+      },
+      {
+        title: 'Động Thiên Đường',
+        description:
+          'Sáng tham quan động Thiên Đường với hệ thống thạch nhũ. Chiều dạo làng quê ven sông Son, tối tự do.',
+      },
+      {
+        title: 'Phong Nha - Đồng Hới',
+        description:
+          'Sáng tự do mua đặc sản. Trưa xe đưa về Đồng Hới, kết thúc tour.',
+      },
+    ],
     categoryIndex: 1,
   },
   {
@@ -125,8 +210,20 @@ const TOURS: TourSeed[] = [
     description: 'Dạo phố đi bộ Nguyễn Huệ, du thuyền sông Sài Gòn và khám phá ẩm thực về đêm.',
     durationLabel: '2 ngày 1 đêm',
     price: 2190000,
-    thumbnailUrl:
-      'https://images.unsplash.com/photo-1583417319070-4a69db38a482?auto=format&fit=crop&w=800&q=80',
+    thumbnailUrl: unsplash('1583417319070-4a69db38a482'),
+    gallery: [pexels(19981178), pexels(28899307)],
+    itinerary: [
+      {
+        title: 'Trung tâm Sài Gòn - Du thuyền sông',
+        description:
+          'Chiều tham quan Nhà thờ Đức Bà, Bưu điện Thành phố. Tối dạo phố đi bộ Nguyễn Huệ và đi du thuyền sông Sài Gòn.',
+      },
+      {
+        title: 'Chợ Bến Thành - Dinh Độc Lập',
+        description:
+          'Sáng thăm Dinh Độc Lập, mua sắm tại chợ Bến Thành. Chiều thưởng thức ẩm thực địa phương và kết thúc tour.',
+      },
+    ],
     categoryIndex: 2,
   },
 ];
@@ -210,13 +307,14 @@ async function main() {
           durationLabel: t.durationLabel,
           price: t.price,
           thumbnailUrl: t.thumbnailUrl,
+          itinerary: t.itinerary,
           status: TourStatus.ACTIVE,
           category: categories[t.categoryIndex],
         }),
       );
       createdTours.push(tour);
       await tourImageRepo.save(
-        GALLERY_IMAGES.map((imageUrl) => tourImageRepo.create({ tour, imageUrl })),
+        t.gallery.map((imageUrl) => tourImageRepo.create({ tour, imageUrl })),
       );
       await scheduleRepo.save([
         scheduleRepo.create({

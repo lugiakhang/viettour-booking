@@ -10,6 +10,7 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
 
 const MAX_NAME_LENGTH = 200;
 const MAX_PRICE = 1_000_000_000;
+const MAX_ITINERARY_DAYS = 30;
 
 interface TourFormModalProps {
   initialTour: AdminTourItem | null;
@@ -38,6 +39,12 @@ interface ScheduleRow {
   bookedSeats: number;
 }
 
+interface ItineraryRow {
+  key: string;
+  title: string;
+  description: string;
+}
+
 const SAMPLE_IMAGES = [
   'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=400&q=80',
   'https://images.unsplash.com/photo-1583417319070-4a69db38a482?auto=format&fit=crop&w=400&q=80',
@@ -54,6 +61,9 @@ export function TourFormModal({ initialTour, onClose, onSave, readOnly = false }
   const [price, setPrice] = useState(String(initialTour?.price ?? 0));
   const [categoryId, setCategoryId] = useState(initialTour?.categoryId ?? '');
   const [thumbnailUrl, setThumbnailUrl] = useState(initialTour?.thumbnailUrl ?? SAMPLE_IMAGES[0]);
+  const [itinerary, setItinerary] = useState<ItineraryRow[]>(
+    () => initialTour?.itinerary.map((item, i) => ({ key: `day-${i}`, ...item })) ?? [],
+  );
   const [schedules, setSchedules] = useState<ScheduleRow[]>(
     () =>
       initialTour?.schedules.map((s) => ({
@@ -117,6 +127,15 @@ export function TourFormModal({ initialTour, onClose, onSave, readOnly = false }
     }
   };
 
+  const handleAddDay = () =>
+    setItinerary((prev) => [
+      ...prev,
+      { key: `new-${Date.now()}-${prev.length}`, title: '', description: '' },
+    ]);
+
+  const updateDay = (key: string, patch: Partial<ItineraryRow>) =>
+    setItinerary((prev) => prev.map((row) => (row.key === key ? { ...row, ...patch } : row)));
+
   const handleAddSchedule = () => {
     setSchedules((prev) => [
       ...prev,
@@ -154,6 +173,8 @@ export function TourFormModal({ initialTour, onClose, onSave, readOnly = false }
     if (priceNumber < 0) return 'Giá tour không được âm';
     if (priceNumber > MAX_PRICE) return 'Giá tour không quá 1.000.000.000đ';
     if (!categoryId) return 'Vui lòng chọn danh mục';
+    const blankDay = itinerary.findIndex((row) => !row.title.trim());
+    if (blankDay >= 0) return `Lịch trình ngày ${blankDay + 1}: vui lòng nhập tiêu đề`;
     for (let i = 0; i < schedules.length; i += 1) {
       const row = schedules[i];
       const label = `Lịch khởi hành thứ ${i + 1}`;
@@ -190,6 +211,10 @@ export function TourFormModal({ initialTour, onClose, onSave, readOnly = false }
         price: Number(price),
         categoryId,
         thumbnailUrl,
+        itinerary: itinerary.map((row) => ({
+          title: row.title.trim(),
+          description: row.description.trim(),
+        })),
       };
       // Tour + lịch + xóa lịch đi trong MỘT request (BE lưu trong một giao dịch): lỗi ở bất kỳ
       // lịch nào thì không có gì được lưu, bấm Lưu lại không sinh tour trùng.
@@ -369,6 +394,59 @@ export function TourFormModal({ initialTour, onClose, onSave, readOnly = false }
                     </option>
                   ))}
                 </select>
+              </div>
+            </div>
+
+            <div className="overflow-hidden rounded-xl border border-slate-200">
+              <div className="bg-[#EAF4FF] px-4 py-2 font-bold text-[#15355E]">Lịch trình từng ngày</div>
+              <div className="divide-y divide-slate-100 p-3">
+                {itinerary.length === 0 && (
+                  <p className="py-2 text-[#777777]">Chưa có lịch trình.</p>
+                )}
+                {itinerary.map((row, i) => (
+                  <div key={row.key} className="grid grid-cols-[1fr_32px] items-start gap-2 py-2">
+                    <div className="space-y-2">
+                      <p className="font-semibold text-[#1A73C7]">Ngày {i + 1}</p>
+                      <input
+                        type="text"
+                        aria-label={`Tiêu đề ngày ${i + 1}`}
+                        maxLength={200}
+                        value={row.title}
+                        placeholder="VD: Hà Nội - Hạ Long"
+                        onChange={(e) => updateDay(row.key, { title: e.target.value })}
+                        className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-xs outline-none focus:border-[#1A73C7]"
+                      />
+                      <textarea
+                        rows={2}
+                        aria-label={`Nội dung ngày ${i + 1}`}
+                        maxLength={2000}
+                        value={row.description}
+                        placeholder="Các hoạt động trong ngày"
+                        onChange={(e) => updateDay(row.key, { description: e.target.value })}
+                        className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-xs outline-none focus:border-[#1A73C7]"
+                      />
+                    </div>
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        onClick={() => setItinerary((prev) => prev.filter((r) => r.key !== row.key))}
+                        aria-label={`Xóa ngày ${i + 1}`}
+                        className="flex h-7 w-7 items-center justify-center rounded-md font-bold text-[#D6372F] hover:bg-[#FDEAEA]"
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                ))}
+                {!readOnly && itinerary.length < MAX_ITINERARY_DAYS && (
+                  <button
+                    type="button"
+                    onClick={handleAddDay}
+                    className="mt-2 w-full rounded-lg py-1.5 text-xs font-bold text-[#1A73C7] hover:bg-[#EAF4FF]"
+                  >
+                    + Thêm ngày
+                  </button>
+                )}
               </div>
             </div>
 
