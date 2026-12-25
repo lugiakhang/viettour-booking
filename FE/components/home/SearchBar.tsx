@@ -63,13 +63,15 @@ export function SearchBar() {
           <rect x="3" y="4" width="18" height="18" rx="2" />
           <path d="M16 2v4M8 2v4M3 10h18" />
         </svg>
-        <input
-          type="date"
-          value={departureDate}
-          onChange={(e) => setDepartureDate(e.target.value)}
-          aria-label="Ngày khởi hành"
-          className="w-full bg-transparent text-sm text-[#333333] outline-none"
-        />
+        <label className="w-full">
+          <span className="block text-[11px] font-semibold text-[#777777]">Khởi hành từ ngày</span>
+          <input
+            type="date"
+            value={departureDate}
+            onChange={(e) => setDepartureDate(e.target.value)}
+            className="w-full bg-transparent text-sm text-[#333333] outline-none"
+          />
+        </label>
       </div>
 
       <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 px-3 py-2.5">

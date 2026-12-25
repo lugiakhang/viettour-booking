@@ -1,20 +1,7 @@
-'use client';
-
 import Link from 'next/link';
-import { useState, type FormEvent } from 'react';
 import { BrandLogo } from '@/components/layout/BrandLogo';
 
 export function Footer() {
-  const [email, setEmail] = useState('');
-  const [subscribed, setSubscribed] = useState(false);
-
-  const handleSubscribe = (e: FormEvent) => {
-    e.preventDefault();
-    if (!email.trim()) return;
-    setSubscribed(true);
-    setEmail('');
-  };
-
   return (
     <footer className="mt-14 bg-[#0E2A4A] text-white">
       <div className="mx-auto w-full max-w-[1440px] px-4 py-12 sm:px-8 lg:px-12">
@@ -117,33 +104,17 @@ export function Footer() {
 
           <div>
             <h3 className="text-sm font-bold uppercase tracking-wide text-white">
-              Đăng ký nhận tin
+              Nhận tư vấn tour
             </h3>
             <p className="mt-2 text-xs text-slate-300">
-              Nhận ưu đãi và thông tin tour mới nhất
+              Muốn biết ưu đãi và lịch khởi hành mới? Hãy để lại lời nhắn cho chúng tôi.
             </p>
-            <form onSubmit={handleSubscribe} className="mt-3 flex">
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="Nhập email của bạn"
-                className="w-full rounded-l-lg bg-white px-3 py-2 text-xs text-[#333333] outline-none placeholder:text-[#777777]"
-              />
-              <button
-                type="submit"
-                aria-label="Gửi đăng ký"
-                className="rounded-r-lg bg-[#F97316] px-3 py-2 text-sm font-bold text-white transition hover:bg-[#ea660c]"
-              >
-                →
-              </button>
-            </form>
-            {subscribed && (
-              <p className="mt-1.5 text-xs text-[#E8F7EC]">
-                Đã đăng ký nhận thông báo ưu đãi!
-              </p>
-            )}
+            <Link
+              href="/lien-he"
+              className="mt-3 inline-block rounded-lg bg-[#F97316] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#ea660c]"
+            >
+              Liên hệ VietTour →
+            </Link>
           </div>
         </div>
 

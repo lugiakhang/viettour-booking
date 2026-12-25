@@ -1,3 +1,4 @@
+import { resolveMediaUrl, toRelativeUpload } from '@/lib/api';
 import type { Category, Region, Tour, TourDetail, TourDetailReview, TourScheduleOption } from '@/types/tour';
 
 /**
@@ -40,13 +41,12 @@ export interface ApiTourDetail extends ApiTourSummary {
     comment: string | null;
     images?: string[] | null;
     createdAt: string;
-    user?: { id: string; fullName: string } | null;
+    user?: { id: string; fullName: string; avatarUrl?: string | null } | null;
   }[];
 }
 
 export const FALLBACK_THUMBNAIL =
   'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=800&q=80';
-const FALLBACK_AVATAR = 'https://i.pravatar.cc/100?u=viettour-fallback';
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
 
 /** Hôm nay `YYYY-MM-DD` theo giờ Việt Nam, không phụ thuộc múi giờ máy (server lẫn trình duyệt). */
@@ -69,7 +69,7 @@ const EXTERNAL_IMAGE_HOSTS = ['images.unsplash.com', 'i.pravatar.cc', 'img.vietq
 export function resolveImageSrc(url: string | null | undefined): string {
   if (!url) return FALLBACK_THUMBNAIL;
   try {
-    const parsed = new URL(url, API_BASE_URL);
+    const parsed = new URL(toRelativeUpload(url), API_BASE_URL);
     const api = new URL(API_BASE_URL);
     const isApiUpload =
       parsed.protocol === api.protocol &&
@@ -161,8 +161,8 @@ export function mapApiTourToTourDetail(api: ApiTourDetail): TourDetail {
       location: '',
       rating: r.rating,
       comment: r.comment ?? '',
-      avatarUrl: FALLBACK_AVATAR,
-      photoUrl: firstImage ? `${API_BASE_URL}${firstImage}` : '',
+      avatarUrl: resolveMediaUrl(r.user?.avatarUrl) ?? '',
+      photoUrl: resolveMediaUrl(firstImage) ?? '',
     };
   });
 

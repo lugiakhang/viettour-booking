@@ -24,6 +24,10 @@ export function TourBookingSidebar({ tour }: TourBookingSidebarProps) {
   const activeSchedule =
     upcomingSchedules.find((s) => s.id === selectedScheduleId) ?? upcomingSchedules[0];
 
+  const availableSeats = activeSchedule?.availableSeats ?? 0;
+  const isFull = availableSeats === 0;
+  const isOverSeats = !isFull && adults + children > availableSeats;
+
   const unitPrice = activeSchedule?.priceOverride ?? tour.price;
   const childPrice = Math.round(unitPrice * 0.7);
   const totalEstimate = adults * unitPrice + children * childPrice;
@@ -158,7 +162,21 @@ export function TourBookingSidebar({ tour }: TourBookingSidebarProps) {
           </p>
         </div>
 
-        {canBook ? (
+        {canBook && isOverSeats && (
+          <p role="alert" className="mt-3 rounded-lg bg-[#FDEAEA] px-3 py-2 text-xs font-semibold text-[#D6372F]">
+            Lịch này chỉ còn {availableSeats} chỗ, vui lòng giảm số khách.
+          </p>
+        )}
+
+        {canBook && (isFull || isOverSeats) ? (
+          <button
+            type="button"
+            disabled
+            className="mt-4 w-full cursor-not-allowed rounded-xl bg-slate-200 py-3 text-sm font-bold text-[#777777]"
+          >
+            {isFull ? 'Hết chỗ' : 'Không đủ chỗ'}
+          </button>
+        ) : canBook ? (
           <Link
             href={bookHref}
             className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#F97316] py-3 text-sm font-bold text-white shadow transition-colors hover:bg-[#ea660c]"

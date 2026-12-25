@@ -1,12 +1,6 @@
-import { Transform } from 'class-transformer';
 import { IsEmail, IsNotEmpty, IsString, Matches, MaxLength } from 'class-validator';
 import { Trim } from '../../common/trim.decorator.js';
-
-/** Bỏ dấu cách, gạch ngang và dấu chấm trong số điện thoại trước khi kiểm tra. */
-const NormalizePhone = () =>
-  Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.replace(/[\s\-.]/g, '') : value,
-  );
+import { NormalizePhone, VN_PHONE_REGEX } from '../../common/phone.js';
 
 export class CreateContactMessageDto {
   @Trim()
@@ -22,7 +16,7 @@ export class CreateContactMessageDto {
 
   @NormalizePhone()
   @IsString({ message: 'Số điện thoại không hợp lệ' })
-  @Matches(/^(0|\+84)\d{9}$/, { message: 'Số điện thoại không hợp lệ' })
+  @Matches(VN_PHONE_REGEX, { message: 'Số điện thoại không hợp lệ' })
   phone: string;
 
   @Trim()

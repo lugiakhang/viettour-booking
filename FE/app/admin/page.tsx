@@ -30,7 +30,9 @@ interface TopTourResponse {
   bookingCount: number;
 }
 interface BookingApiResponse {
+  id: string;
   bookingCode: string;
+  contactName: string | null;
   status: RecentBookingRow['status'];
   createdAt: string;
   user: { fullName: string } | null;
@@ -84,8 +86,9 @@ export default function AdminDashboardPage() {
           '/bookings?limit=5',
         );
         const recent = bookingsRes.items.map((b) => ({
+          id: b.id,
           code: b.bookingCode,
-          customer: b.user?.fullName ?? '—',
+          customer: b.contactName ?? b.user?.fullName ?? '—',
           tourName: b.tourSchedule?.tour.name ?? '—',
           departureDate: formatDepartureDate(b.tourSchedule?.departureDate),
           status: b.status,

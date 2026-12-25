@@ -1,16 +1,18 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { useAuth, ApiError } from '@/lib/auth-context';
 import { clearAuthNotice, peekAuthNotice } from '@/lib/api';
+import { safeRedirect } from '@/lib/redirect';
 import { MailIcon, LockIcon, EyeIcon, EyeOffIcon } from './icons';
 
 const subscribeNever = () => () => {};
 
 export function LoginForm() {
   const router = useRouter();
+  const redirect = safeRedirect(useSearchParams().get('redirect'));
   const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -44,7 +46,7 @@ export function LoginForm() {
     setLoading(true);
     try {
       await login(email.trim(), password);
-      router.push('/');
+      router.push(redirect);
     } catch (err) {
       if (err instanceof ApiError && err.statusCode === 429) {
         setCooldown(err.retryAfterSeconds ?? 60);
@@ -135,7 +137,9 @@ export function LoginForm() {
 
       <p className="text-center text-xs text-[#555555]">
         Chưa có tài khoản?{' '}
-        <Link href="/dang-ky" className="font-bold text-[#F97316] hover:underline">
+        <Link
+          href={redirect === '/' ? '/dang-ky' : `/dang-ky?redirect=${encodeURIComponent(redirect)}`}
+          className="font-bold text-[#F97316] hover:underline">
           Đăng ký ngay
         </Link>
       </p>

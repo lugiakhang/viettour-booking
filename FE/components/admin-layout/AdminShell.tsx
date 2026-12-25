@@ -202,18 +202,16 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const onBookingsPage = pathname.startsWith('/admin/bookings');
 
   const handleBellClick = () => {
-    const alreadyFiltered = onBookingsPage && searchParams.toString() === 'status=pending';
-    if (alreadyFiltered) {
-      // URL không đổi nên Next không tự dựng lại trang; ép trang đọc lại bộ lọc từ URL.
-      setBellNonce((n) => n + 1);
-    } else {
+    // Dựng lại trang đơn để bỏ từ khóa/khoảng ngày đang lọc, hiện đúng toàn bộ đơn chờ duyệt.
+    setBellNonce((n) => n + 1);
+    if (!(onBookingsPage && searchParams.toString() === 'status=pending')) {
       router.push('/admin/bookings?status=pending');
     }
     refreshPendingCount();
   };
 
-  // Trang đơn đặt tour đọc bộ lọc `status` từ URL khi dựng lần đầu; dựng lại khi URL đổi (bấm chuông lúc đang ở trang đó).
-  const mainKey = onBookingsPage ? `${searchParams.toString()}#${bellNonce}` : undefined;
+  // Trang đơn đọc `status` thẳng từ URL nên đổi trạng thái không cần dựng lại (giữ được từ khóa, ngày).
+  const mainKey = onBookingsPage ? `bell-${bellNonce}` : undefined;
 
   return (
     <div className="flex min-h-screen bg-[#F1F5F9] text-[#333333]">

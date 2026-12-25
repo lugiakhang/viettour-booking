@@ -1,6 +1,7 @@
 'use client';
 
-import { useRef, useState, type FormEvent } from 'react';
+import { usePathname } from 'next/navigation';
+import { Suspense, useRef, useState, type FormEvent } from 'react';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
 const MAX_MESSAGE_LENGTH = 5000;
@@ -16,7 +17,17 @@ const GREETING: ChatMessage = {
   content: 'Xin chào! Mình là trợ lý VietTour, bạn cần tư vấn tour hay lịch khởi hành nào không?',
 };
 
+// Trang quản trị không hiện bong bóng chat (che các nút ở góc phải). usePathname() cần Suspense khi prerender.
 export function ChatWidget() {
+  return (
+    <Suspense fallback={null}>
+      <CustomerChatWidget />
+    </Suspense>
+  );
+}
+
+function CustomerChatWidget() {
+  const isAdminPage = usePathname().startsWith('/admin');
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([GREETING]);
   const [input, setInput] = useState('');
@@ -71,6 +82,8 @@ export function ChatWidget() {
       scrollToBottom();
     }
   };
+
+  if (isAdminPage) return null;
 
   return (
     <div className="fixed bottom-5 right-5 z-50 flex flex-col items-end gap-3">

@@ -7,11 +7,11 @@ export function PromoBanner() {
         <div className="flex flex-col items-center justify-between gap-5 text-center md:flex-row md:text-left">
           <div>
             <p className="text-2xl font-extrabold uppercase tracking-wide sm:text-3xl">
-              ƯU ĐÃI CỰC LỚN
+              GIÁ RIÊNG CHO TRẺ EM
             </p>
             <p className="mt-1 text-base font-medium sm:text-xl">
-              Voucher giảm giá lên đến{' '}
-              <span className="font-extrabold text-[#F6A609]">1.000.000đ</span>
+              Trẻ em 2 – 11 tuổi chỉ tính{' '}
+              <span className="font-extrabold text-[#F6A609]">70%</span> giá người lớn, em bé dưới 2 tuổi miễn phí
             </p>
           </div>
 
@@ -19,7 +19,7 @@ export function PromoBanner() {
             href="/tours"
             className="inline-flex items-center gap-2 rounded-full bg-[#F6A609] px-6 py-3 text-sm font-bold text-[#15355E] shadow transition hover:bg-[#f5b72f]"
           >
-            <span>Săn ngay</span>
+            <span>Xem tour</span>
             <span>→</span>
           </Link>
         </div>

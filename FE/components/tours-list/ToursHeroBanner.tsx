@@ -96,7 +96,7 @@ export function ToursHeroBanner({
             </svg>
             <div className="w-full">
               <span className="block text-[11px] font-semibold text-[#777777]">
-                Ngày khởi hành
+                Khởi hành từ ngày
               </span>
               <input
                 type="date"

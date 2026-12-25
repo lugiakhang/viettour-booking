@@ -5,11 +5,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, DataSource, Repository } from 'typeorm';
+import { Brackets, DataSource, In, Repository } from 'typeorm';
 import { randomBytes } from 'node:crypto';
 import { Booking, BookingStatus } from '../entities/booking.entity.js';
 import { BookingDetail, PassengerType } from '../entities/booking-detail.entity.js';
 import { PaymentProof, ReviewStatus } from '../entities/payment-proof.entity.js';
+import { Review } from '../entities/review.entity.js';
 import { TourSchedule } from '../entities/tour-schedule.entity.js';
 import { TourStatus } from '../entities/tour.entity.js';
 import { User, UserRole } from '../entities/user.entity.js';
@@ -17,7 +18,14 @@ import { CreateBookingDto } from './dto/create-booking.dto.js';
 import { QueryBookingDto } from './dto/query-booking.dto.js';
 import { UpdateBookingStatusDto } from './dto/update-booking-status.dto.js';
 import { vnDayRange, vnToday } from '../common/vn-day-range.js';
+import { ageAt } from '../common/age.js';
 import { assertTransition } from './booking-status.js';
+
+const PASSENGER_AGE_RULE: Record<PassengerType, { label: string; matches: (age: number) => boolean }> = {
+  [PassengerType.ADULT]: { label: 'người lớn (từ 12 tuổi)', matches: (age) => age >= 12 },
+  [PassengerType.CHILD]: { label: 'trẻ em (2 – 11 tuổi)', matches: (age) => age >= 2 && age <= 11 },
+  [PassengerType.INFANT]: { label: 'em bé (dưới 2 tuổi)', matches: (age) => age < 2 },
+};
 
 @Injectable()
 export class BookingsService {
@@ -62,6 +70,18 @@ export class BookingsService {
         );
       }
 
+      // Giá tính theo loại khách, nên loại phải khớp tuổi tại ngày khởi hành.
+      for (const d of dto.details) {
+        if (!d.passengerDob) continue;
+        const age = ageAt(d.passengerDob, schedule.departureDate);
+        const rule = PASSENGER_AGE_RULE[d.passengerType];
+        if (!rule.matches(age)) {
+          throw new BadRequestException(
+            `Hành khách "${d.passengerName}": ${age} tuổi tại ngày khởi hành, không đúng loại ${rule.label}`,
+          );
+        }
+      }
+
       const unitPrice = Number(schedule.priceOverride ?? schedule.tour.price);
       const totalPrice = dto.details.reduce((sum, item) => {
         if (item.passengerType === PassengerType.ADULT) return sum + unitPrice;
@@ -78,6 +98,9 @@ export class BookingsService {
         totalPrice,
         status: BookingStatus.PENDING,
         note: dto.note,
+        contactName: dto.contactName ?? null,
+        contactPhone: dto.contactPhone ?? null,
+        contactEmail: dto.contactEmail ?? null,
       });
       const savedBooking = await manager.getRepository(Booking).save(booking);
 
@@ -104,8 +127,19 @@ export class BookingsService {
     });
   }
 
-  findMyBookings(userId: string) {
-    return this.bookingRepository.find({
+  /** Gắn `hasReview` để giao diện ẩn nút "Viết đánh giá" ở đơn đã đánh giá. */
+  private async withReviewFlag(bookings: Booking[]) {
+    if (bookings.length === 0) return [];
+    const reviews = await this.dataSource.getRepository(Review).find({
+      where: { booking: { id: In(bookings.map((b) => b.id)) } },
+      relations: { booking: true },
+    });
+    const reviewed = new Set(reviews.map((r) => r.booking.id));
+    return bookings.map((b) => Object.assign(b, { hasReview: reviewed.has(b.id) }));
+  }
+
+  async findMyBookings(userId: string) {
+    const bookings = await this.bookingRepository.find({
       where: { user: { id: userId } },
       relations: {
         tourSchedule: { tour: true },
@@ -114,6 +148,7 @@ export class BookingsService {
       },
       order: { createdAt: 'DESC' },
     });
+    return this.withReviewFlag(bookings);
   }
 
   async findAll(query: QueryBookingDto) {
@@ -149,6 +184,7 @@ export class BookingsService {
         new Brackets((w) => {
           w.where('booking.bookingCode ILIKE :search')
             .orWhere('user.fullName ILIKE :search')
+            .orWhere('booking.contactName ILIKE :search')
             .orWhere('tour.name ILIKE :search');
         }),
         { search: `%${search.replace(/[\\%_]/g, String.raw`\$&`)}%` },
@@ -181,7 +217,8 @@ export class BookingsService {
     if (user.role === UserRole.CUSTOMER && booking.user.id !== user.id) {
       throw new ForbiddenException('Bạn không có quyền xem đơn đặt tour này');
     }
-    return booking;
+    const [withFlag] = await this.withReviewFlag([booking]);
+    return withFlag;
   }
 
   /**

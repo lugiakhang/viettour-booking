@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { AuthLayout } from '@/components/auth/AuthLayout';
 import { RegisterForm } from '@/components/auth/RegisterForm';
 
@@ -9,7 +10,9 @@ export const metadata = {
 export default function RegisterPage() {
   return (
     <AuthLayout title="Tạo tài khoản" subtitle="Đăng ký miễn phí để khám phá Việt Nam cùng VietTour.">
-      <RegisterForm />
+      <Suspense>
+        <RegisterForm />
+      </Suspense>
     </AuthLayout>
   );
 }

@@ -1,4 +1,4 @@
-import Image from 'next/image';
+import { ReviewerAvatar } from '@/components/tour-detail/ReviewerAvatar';
 import type { TourDetailReview } from '@/types/tour';
 
 interface TourReviewsSectionProps {
@@ -33,13 +33,7 @@ export function TourReviewsSection({ reviews }: TourReviewsSectionProps) {
               className="flex flex-col justify-between rounded-xl border border-slate-100 bg-[#F8FAFC] p-4"
             >
               <div className="flex items-start gap-3">
-                <Image
-                  src={review.avatarUrl}
-                  alt={review.name}
-                  width={44}
-                  height={44}
-                  className="h-11 w-11 shrink-0 rounded-full object-cover"
-                />
+                <ReviewerAvatar src={review.avatarUrl} name={review.name} className="h-11 w-11" />
                 <div>
                   <div className="text-xs text-[#F6A609]">
                     {'★'.repeat(review.rating)}

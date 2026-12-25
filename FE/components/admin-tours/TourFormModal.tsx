@@ -108,7 +108,8 @@ export function TourFormModal({ initialTour, onClose, onSave, readOnly = false }
         );
       }
       const data: { url: string } = await res.json();
-      setThumbnailUrl(`${API_BASE_URL}${data.url}`);
+      // Lưu đường dẫn tương đối để đổi cổng/máy/tên miền ảnh vẫn hiện.
+      setThumbnailUrl(data.url);
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : 'Tải ảnh lên thất bại, vui lòng thử lại.');
     } finally {

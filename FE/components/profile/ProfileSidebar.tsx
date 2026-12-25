@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { useAuth } from '@/lib/auth-context';
-import { getAuthToken } from '@/lib/api';
+import { getAuthToken, resolveMediaUrl } from '@/lib/api';
+import { checkImageFile, toUploadError, UploadError } from '@/lib/upload';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
 
@@ -30,6 +31,11 @@ export function ProfileSidebar({ activeTab }: ProfileSidebarProps) {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    const invalid = checkImageFile(file);
+    if (invalid) {
+      alert(invalid);
+      return;
+    }
     setIsUploading(true);
     try {
       const formData = new FormData();
@@ -41,11 +47,11 @@ export function ProfileSidebar({ activeTab }: ProfileSidebarProps) {
         body: formData,
       });
       if (!res.ok) {
-        throw new Error('Upload thất bại');
+        throw await toUploadError(res, 'Đổi ảnh đại diện thất bại, vui lòng thử lại.');
       }
       await refreshMe();
-    } catch {
-      alert('Đổi ảnh đại diện thất bại, vui lòng thử lại.');
+    } catch (err) {
+      alert(err instanceof UploadError ? err.message : 'Đổi ảnh đại diện thất bại, vui lòng thử lại.');
     } finally {
       setIsUploading(false);
     }
@@ -100,13 +106,7 @@ export function ProfileSidebar({ activeTab }: ProfileSidebarProps) {
         <div className="relative">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={
-              user?.avatarUrl
-                ? user.avatarUrl.startsWith('http')
-                  ? user.avatarUrl
-                  : `${API_BASE_URL}${user.avatarUrl}`
-                : DEFAULT_AVATAR
-            }
+            src={resolveMediaUrl(user?.avatarUrl) ?? DEFAULT_AVATAR}
             alt={user?.fullName ?? 'Ảnh đại diện'}
             width={88}
             height={88}

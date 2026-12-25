@@ -10,6 +10,7 @@ import {
   type BookingNextStatus,
   type BookingStatus,
 } from './booking-actions';
+import { useProofImage } from './use-proof-image';
 
 export type { AdminBookingItem } from './booking-actions';
 
@@ -37,7 +38,8 @@ export const ACTION_STYLE = {
   neutral: 'border border-slate-300 bg-white text-[#555555] hover:bg-slate-50',
 } as const;
 
-function ProofThumb({ url, onClick }: { url: string; onClick: () => void }) {
+function ProofThumb({ bookingId, version, onClick }: { bookingId: string; version: string; onClick: () => void }) {
+  const { url, failed } = useProofImage(bookingId, version);
   const [broken, setBroken] = useState(false);
   return (
     <button
@@ -46,16 +48,13 @@ function ProofThumb({ url, onClick }: { url: string; onClick: () => void }) {
       aria-label="Xem ảnh biên lai"
       className="relative flex h-11 w-11 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50"
     >
-      {broken ? (
+      {failed || broken ? (
         <span className="px-0.5 text-center text-[9px] leading-tight text-[#D6372F]">Ảnh lỗi</span>
-      ) : (
+      ) : url ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={url}
-          alt="Ảnh biên lai"
-          className="h-full w-full object-cover"
-          onError={() => setBroken(true)}
-        />
+        <img src={url} alt="Ảnh biên lai" className="h-full w-full object-cover" onError={() => setBroken(true)} />
+      ) : (
+        <span className="text-[9px] text-[#777777]">Đang tải</span>
       )}
     </button>
   );
@@ -141,7 +140,11 @@ export function AdminBookingsTable({
                   <td className="px-3 py-3">
                     {item.paymentProofUrl ? (
                       <div className="flex flex-col items-start gap-1">
-                        <ProofThumb url={item.paymentProofUrl} onClick={() => onViewDetail(item)} />
+                        <ProofThumb
+                          bookingId={item.id}
+                          version={item.paymentProofUrl}
+                          onClick={() => onViewDetail(item)}
+                        />
                         {item.paymentProofStatus && (
                           <span
                             data-testid="proof-status"

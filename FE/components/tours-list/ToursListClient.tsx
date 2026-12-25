@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { apiFetch, ApiError } from '@/lib/api';
-import { mapApiTourToTourDetail, type ApiTourDetail } from '@/lib/tour-adapter';
+import { formatVnDate, mapApiTourToTourDetail, type ApiTourDetail } from '@/lib/tour-adapter';
 import type { TourDetail } from '@/types/tour';
 import { ToursHeroBanner } from './ToursHeroBanner';
 import { TourFilterSidebar, type TourFilterState } from './TourFilterSidebar';
@@ -17,9 +17,19 @@ const DEFAULT_FILTERS: TourFilterState = {
 };
 
 const PAGE_SIZE = 9;
+
+/** Bỏ dấu tiếng Việt và đưa về chữ thường để gõ "ha long" vẫn ra "Hạ Long". */
+const foldVietnamese = (text: string) =>
+  text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/đ/g, 'd');
 const EMPTY_TOURS: TourDetail[] = [];
 
 export function ToursListClient() {
+  const searchParams = useSearchParams();
+  // Next giữ lại trang đã rời đi: tìm lại từ trang chủ với điều kiện khác thì phải dựng lại từ URL mới.
+  return <ToursList key={searchParams.toString()} />;
+}
+
+function ToursList() {
   const searchParams = useSearchParams();
   const initialSearch = searchParams.get('search') ?? '';
   const initialRegion = searchParams.get('region');
@@ -27,6 +37,8 @@ export function ToursListClient() {
   const [search, setSearch] = useState(initialSearch);
   const [departureDate, setDepartureDate] = useState(searchParams.get('date') ?? '');
   const [guests, setGuests] = useState(searchParams.get('guests') ?? '1');
+  // Ngày chỉ áp dụng khi bấm Tìm kiếm (đang gõ dở năm thì ô ngày cho giá trị tạm).
+  const [appliedDate, setAppliedDate] = useState(departureDate);
 
   const [draftFilters, setDraftFilters] = useState<TourFilterState>(() => ({
     ...DEFAULT_FILTERS,
@@ -41,11 +53,11 @@ export function ToursListClient() {
   const [sortBy, setSortBy] = useState<SortOption>('popular');
   const [currentPage, setCurrentPage] = useState(1);
 
-  // Kết quả theo khóa truy vấn (từ khóa + vùng): khóa đổi mà chưa có kết quả mới thì đang tải.
+  // Kết quả theo khóa truy vấn (ngày + vùng): khóa đổi mà chưa có kết quả mới thì đang tải.
   const region = appliedFilters.regions.length === 1 && appliedFilters.regions[0] !== 'tay_nguyen'
     ? appliedFilters.regions[0]
     : '';
-  const requestKey = `${search.trim()}|${region}`;
+  const requestKey = `${appliedDate}|${region}`;
   const [result, setResult] = useState<{ key: string; tours: TourDetail[]; error: string | null } | null>(null);
   const isLoading = result?.key !== requestKey;
   const tours = result?.key === requestKey ? result.tours : EMPTY_TOURS;
@@ -53,11 +65,11 @@ export function ToursListClient() {
 
   useEffect(() => {
     let cancelled = false;
-    const [keyword, regionKey] = requestKey.split('|');
+    const [departureFrom, regionKey] = requestKey.split('|');
 
     // Trang công khai chỉ hiện tour đang bán (admin vẫn xem được tất cả ở /admin/tours).
     const params = new URLSearchParams({ limit: '100', status: 'active' });
-    if (keyword) params.set('search', keyword);
+    if (departureFrom) params.set('departureFrom', departureFrom);
     if (regionKey) params.set('region', regionKey);
 
     apiFetch<{ items: ApiTourDetail[] }>(`/tours?${params.toString()}`)
@@ -81,6 +93,7 @@ export function ToursListClient() {
 
   const handleSearchSubmit = (e: FormEvent) => {
     e.preventDefault();
+    setAppliedDate(departureDate);
     setCurrentPage(1);
   };
 
@@ -93,15 +106,17 @@ export function ToursListClient() {
     setDraftFilters(DEFAULT_FILTERS);
     setAppliedFilters(DEFAULT_FILTERS);
     setSearch('');
+    setDepartureDate('');
+    setAppliedDate('');
     setCurrentPage(1);
   };
 
   const filteredTours = useMemo(() => {
-    const keyword = search.trim().toLowerCase();
+    const keyword = foldVietnamese(search.trim());
 
     const matched = tours.filter((tour) => {
       if (keyword) {
-        const haystack = `${tour.name} ${tour.subtitle} ${tour.location}`.toLowerCase();
+        const haystack = foldVietnamese(`${tour.name} ${tour.subtitle} ${tour.location}`);
         if (!haystack.includes(keyword)) return false;
       }
       if (tour.price > appliedFilters.maxPrice) return false;
@@ -143,7 +158,10 @@ export function ToursListClient() {
         search={search}
         departureDate={departureDate}
         guests={guests}
-        onSearchChange={setSearch}
+        onSearchChange={(value) => {
+          setSearch(value);
+          setCurrentPage(1);
+        }}
         onDateChange={setDepartureDate}
         onGuestsChange={setGuests}
         onSubmit={handleSearchSubmit}
@@ -173,6 +191,11 @@ export function ToursListClient() {
               currentPage={currentPage}
               totalPages={totalPages}
               onPageChange={setCurrentPage}
+              emptyMessage={
+                appliedDate && tours.length === 0
+                  ? `Không có lịch khởi hành còn chỗ từ ngày ${formatVnDate(appliedDate)}.`
+                  : undefined
+              }
             />
           )}
         </div>

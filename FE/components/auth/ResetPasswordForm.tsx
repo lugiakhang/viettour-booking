@@ -84,7 +84,7 @@ export function ResetPasswordForm() {
           required
           value={token}
           onChange={(e) => setToken(e.target.value)}
-          placeholder="Dán mã được cấp ở bước trước"
+          placeholder="Dán mã đặt lại mật khẩu"
           className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 font-mono text-xs text-[#333333] outline-none focus:border-[#1A73C7]"
         />
       </div>

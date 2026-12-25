@@ -6,13 +6,31 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
+import { createReadStream, existsSync } from 'node:fs';
 import { unlink } from 'node:fs/promises';
+import { basename, extname, join } from 'node:path';
 import { Booking, BookingStatus } from '../entities/booking.entity.js';
 import { PaymentProof, ReviewStatus } from '../entities/payment-proof.entity.js';
 import { User, UserRole } from '../entities/user.entity.js';
 import { PaymentConfigService } from '../payment-config/payment-config.service.js';
 import { ReviewPaymentProofDto } from './dto/review-payment-proof.dto.js';
 import { BOOKING_STATUS_LABEL, assertTransition } from '../bookings/booking-status.js';
+
+export const PROOF_UPLOAD_DIR = join(process.cwd(), 'uploads', 'payment-proofs');
+
+// Đuôi file do người tải lên đặt: chỉ trả đúng kiểu ảnh, đuôi khác (.html, .svg...) trả dạng nhị phân
+// để trình duyệt không chạy nội dung bên trong khi mở ở tab mới.
+const IMAGE_TYPES: Record<string, string> = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.bmp': 'image/bmp',
+  '.avif': 'image/avif',
+};
+
+const proofPath = (imageUrl: string) => join(PROOF_UPLOAD_DIR, basename(imageUrl));
 
 @Injectable()
 export class PaymentsService {
@@ -59,13 +77,33 @@ export class PaymentsService {
     };
   }
 
+  async getPaymentProofImage(bookingId: string, user: { id: string; role: UserRole }) {
+    const booking = await this.bookingRepository.findOne({
+      where: { id: bookingId },
+      relations: { user: true, paymentProof: true },
+    });
+    if (!booking) {
+      throw new NotFoundException('Đơn đặt tour không tồn tại');
+    }
+    if (user.role === UserRole.CUSTOMER && booking.user.id !== user.id) {
+      throw new ForbiddenException('Bạn không có quyền xem biên lai của đơn này');
+    }
+    const path = booking.paymentProof && proofPath(booking.paymentProof.imageUrl);
+    if (!path || !existsSync(path)) {
+      throw new NotFoundException('Không tìm thấy ảnh biên lai');
+    }
+    const type = IMAGE_TYPES[extname(path).toLowerCase()] ?? 'application/octet-stream';
+    return { stream: createReadStream(path), type };
+  }
+
   async uploadPaymentProof(bookingId: string, userId: string, file?: Express.Multer.File) {
     if (!file) {
       throw new BadRequestException('Vui lòng tải lên ảnh biên lai chuyển khoản');
     }
 
+    let replacedImageUrl: string | undefined;
     try {
-      return await this.dataSource.transaction(async (manager) => {
+      const saved = await this.dataSource.transaction(async (manager) => {
         // Khóa dòng đơn để biên lai không bị đổi chen vào lúc nhân viên đang duyệt/từ chối đơn.
         const locked = await manager
           .getRepository(Booking)
@@ -96,11 +134,20 @@ export class PaymentsService {
         const proofRepo = manager.getRepository(PaymentProof);
 
         if (booking.paymentProof) {
+          replacedImageUrl = booking.paymentProof.imageUrl;
           booking.paymentProof.imageUrl = imageUrl;
           booking.paymentProof.reviewStatus = ReviewStatus.PENDING;
           booking.paymentProof.reviewedBy = null;
           booking.paymentProof.reviewedAt = null;
-          return proofRepo.save(booking.paymentProof);
+          await proofRepo.save(booking.paymentProof);
+          // Ngày tải tính theo lần tải mới nhất; lấy giờ của DB giống giá trị mặc định của cột.
+          await proofRepo
+            .createQueryBuilder()
+            .update()
+            .set({ uploadedAt: () => 'CURRENT_TIMESTAMP' })
+            .where('id = :id', { id: booking.paymentProof.id })
+            .execute();
+          return proofRepo.findOneByOrFail({ id: booking.paymentProof.id });
         }
 
         const proof = proofRepo.create({
@@ -110,6 +157,11 @@ export class PaymentsService {
         });
         return proofRepo.save(proof);
       });
+      // Chỉ xóa ảnh cũ sau khi giao dịch đã lưu xong, để lỗi giữa chừng không làm mất ảnh.
+      if (replacedImageUrl) {
+        await unlink(proofPath(replacedImageUrl)).catch(() => undefined);
+      }
+      return saved;
     } catch (err) {
       // Multer đã ghi file ra đĩa trước khi vào đây; bị từ chối thì dọn file mồ côi.
       await unlink(file.path).catch(() => undefined);
