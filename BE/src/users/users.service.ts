@@ -1,10 +1,12 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { QueryFailedError, Repository } from 'typeorm';
 import { User } from '../entities/user.entity.js';
 import { UpdateProfileDto } from './dto/update-profile.dto.js';
 import { AdminUpdateUserDto } from './dto/admin-update-user.dto.js';
 import { QueryUserDto } from './dto/query-user.dto.js';
+
+const FOREIGN_KEY_VIOLATION = '23503';
 
 @Injectable()
 export class UsersService {
@@ -94,7 +96,20 @@ export class UsersService {
       throw new NotFoundException('Người dùng không tồn tại');
     }
 
-    await this.userRepository.remove(user);
+    try {
+      await this.userRepository.remove(user);
+    } catch (err) {
+      // Đơn đặt, đánh giá, biên lai đã duyệt còn trỏ tới tài khoản: giữ lại lịch sử, không xóa dây chuyền.
+      if (
+        err instanceof QueryFailedError &&
+        (err.driverError as { code?: string }).code === FOREIGN_KEY_VIOLATION
+      ) {
+        throw new BadRequestException(
+          'Không thể xóa tài khoản đã có đơn đặt, đánh giá hoặc lượt duyệt biên lai. Hãy khóa tài khoản thay vì xóa.',
+        );
+      }
+      throw err;
+    }
     return { message: 'Đã xóa tài khoản' };
   }
 }

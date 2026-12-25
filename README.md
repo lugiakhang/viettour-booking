@@ -104,7 +104,13 @@ Lệnh seed tạo 3 tài khoản (mật khẩu đều là `Test@123`):
 | `staff@test.com` | Nhân viên | `/admin` — duyệt đơn, kiểm tra biên lai |
 | `admin@test.com` | Quản trị | `/admin` — toàn bộ quyền + báo cáo, cấu hình |
 
-Kèm theo: 3 danh mục, 6 tour (mỗi tour 2 lịch khởi hành), 3 đơn mẫu của `customer@test.com` (chờ duyệt / đã duyệt / hoàn thành có đánh giá 5★), 1 tour yêu thích, 1 tin nhắn liên hệ, cấu hình thanh toán và cấu hình chatbot mặc định.
+Kèm theo: 3 danh mục, 6 tour (mỗi tour có lịch trình từng ngày và 2 lịch khởi hành), 3 đơn mẫu của `customer@test.com` (chờ duyệt / đã duyệt / hoàn thành có đánh giá 5★), 1 tour yêu thích, 1 tin nhắn liên hệ, cấu hình thanh toán và cấu hình chatbot mặc định.
+
+Ảnh tour mẫu lấy từ Unsplash và Pexels. Ba ảnh Phong Nha trong `FE/public/images/tours` lấy từ Wikimedia Commons, đã thu nhỏ:
+
+- `phong-nha-dong-thien-duong.jpg`: [Edgardo W. Olivera, CC BY 2.0](https://commons.wikimedia.org/wiki/File:Cueva_Para%C3%ADso,_Phong_Nha,_Vietnam_(36277324796).jpg)
+- `phong-nha-cua-hang.jpg`: [Andre Hospers, CC BY 4.0](https://commons.wikimedia.org/wiki/File:Dong_Hoi_Phong_Nha_grotten.jpg)
+- `phong-nha-thuyen.jpg`: [Andre Hospers, CC BY 4.0](https://commons.wikimedia.org/wiki/File:Dong_Hoi_Phong_Nha_grotten_(59500).jpg)
 
 Trước khi demo: vào `/admin/payment-config` đổi sang số tài khoản thật, và vào `/admin/chatbot` nhập API key OpenRouter (nếu chưa đặt trong `.env`).
 

@@ -352,4 +352,74 @@ describe('Sửa lỗi QA cuối (e2e)', () => {
       expect(res.body.passwordHash).toBeUndefined();
     });
   });
+
+  describe('Lịch trình từng ngày của tour', () => {
+    const days = [
+      { title: 'Đón khách', description: 'Khởi hành từ TP.HCM' },
+      { title: '  Tham quan  ', description: '' },
+    ];
+    const base = async () => {
+      const [category] = await dataSource.query(`SELECT id FROM categories LIMIT 1`);
+      return { name: `FINAL-Lịch trình ${stamp}`, description: 'FINAL-', price: 1000000, categoryId: category.id };
+    };
+
+    it('admin lưu được, trang chi tiết công khai trả đúng thứ tự ngày', async () => {
+      const created = await as('admin', http().post('/tours')).send({ ...(await base()), itinerary: days });
+      expect(created.status).toBe(201);
+      const url = `/tours/${created.body.id}`;
+      const expected = [days[0], { title: 'Tham quan', description: '' }];
+      expect((await http().get(url)).body.itinerary).toEqual(expected);
+
+      // Sửa phần khác của tour không làm mất lịch trình.
+      await as('admin', http().patch(url)).send({ price: 2000000 }).expect(200);
+      expect((await http().get(url)).body.itinerary).toEqual(expected);
+
+      await as('admin', http().patch(url)).send({ itinerary: [days[0]] }).expect(200);
+      expect((await http().get(url)).body.itinerary).toEqual([days[0]]);
+      await as('admin', http().patch(url)).send({ itinerary: [] }).expect(200);
+      expect((await http().get(url)).body.itinerary).toEqual([]);
+    });
+
+    it('ngày thiếu tiêu đề hoặc quá 30 ngày -> 400 tiếng Việt', async () => {
+      const blank = await as('admin', http().post('/tours')).send({
+        ...(await base()),
+        itinerary: [{ title: '   ', description: 'x' }],
+      });
+      expect(blank.status).toBe(400);
+      expect(JSON.stringify(blank.body.message)).toContain('Tiêu đề ngày không được để trống');
+      const many = await as('admin', http().post('/tours')).send({
+        ...(await base()),
+        itinerary: Array.from({ length: 31 }, () => days[0]),
+      });
+      expect(many.status).toBe(400);
+      expect(JSON.stringify(many.body.message)).toContain('Tối đa 30 ngày');
+    });
+
+    it('tour cũ chưa có lịch trình trả null, không lỗi', async () => {
+      const res = await http().get(`/tours/${tourId}`);
+      expect(res.status).toBe(200);
+      expect(res.body.itinerary).toBeNull();
+    });
+  });
+
+  describe('Xóa tài khoản đã phát sinh dữ liệu', () => {
+    it('có đơn đặt -> 400 tiếng Việt, tài khoản còn nguyên', async () => {
+      const [customer] = await dataSource.query(`SELECT id FROM users WHERE email = 'customer@test.com'`);
+      await book(await createSchedule(), [adult()]).expect(201);
+      const res = await as('admin', http().delete(`/users/${customer.id}`));
+      expect(res.status).toBe(400);
+      expect(res.body.message).toContain('khóa tài khoản');
+      expect(await dataSource.query(`SELECT 1 FROM users WHERE id = $1`, [customer.id])).toHaveLength(1);
+    });
+
+    it('chưa có dữ liệu -> xóa được', async () => {
+      const [fresh] = await dataSource.query(
+        `INSERT INTO users ("fullName", email, "passwordHash", role)
+         VALUES ('FINAL-Xóa', $1, 'x', 'customer') RETURNING id`,
+        [`final-delete-${stamp}@test.com`],
+      );
+      await as('admin', http().delete(`/users/${fresh.id}`)).expect(200);
+      expect(await dataSource.query(`SELECT 1 FROM users WHERE id = $1`, [fresh.id])).toHaveLength(0);
+    });
+  });
 });
